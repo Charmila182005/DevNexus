@@ -4,8 +4,10 @@ const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const rateLimit = require("express-rate-limit");
+const authRoutes = require("./routes/authRoutes");
 
 const app = express();
+
 const configuredOrigins = process.env.CLIENT_URL || "http://localhost:5173";
 const allowedOrigins = configuredOrigins.split(",").map((origin) => {
   const trimmedOrigin = origin.trim();
@@ -55,7 +57,13 @@ app.use(
 );
 
 app.use(express.json({ limit: "10kb" }));
-app.use(express.urlencoded({ extended: true, limit: "10kb", parameterLimit: 100 }));
+app.use(
+  express.urlencoded({
+    extended: true,
+    limit: "10kb",
+    parameterLimit: 100,
+  })
+);
 
 if (process.env.NODE_ENV === "development") {
   app.use(morgan("dev"));
@@ -78,6 +86,9 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+app.use("/api/auth", authRoutes);
+
+// Not found handler
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -116,4 +127,3 @@ app.use((err, req, res, next) => {
 });
 
 module.exports = app;
- 

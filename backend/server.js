@@ -1,6 +1,8 @@
+
 require("dotenv").config();
 
 const connectDB = require("./src/config/db");
+const { getAuthConfig } = require("./src/config/auth");
 
 const DEFAULT_PORT = 5000;
 
@@ -17,6 +19,7 @@ function getPort() {
 
 async function startServer() {
   const port = getPort();
+  getAuthConfig();
   const app = require("./src/app");
 
   await connectDB();
@@ -39,7 +42,9 @@ startServer().catch((error) => {
     typeof message === "string" &&
     (message.startsWith("Missing required environment variable:") ||
       message.startsWith("PORT ") ||
-      message.startsWith("CLIENT_URL "))
+      message.startsWith("CLIENT_URL ") ||
+      message.startsWith("JWT_SECRET ") ||
+      message.startsWith("JWT_EXPIRES_IN "))
   ) {
     console.error(message);
   } else {
