@@ -6,38 +6,70 @@ const morgan = require("morgan");
 const rateLimit = require("express-rate-limit");
 
 const app = express();
+const configuredOrigins = process.env.CLIENT_URL || "http://localhost:5173";
+const allowedOrigins = configuredOrigins.split(",").map((origin) => {
+  const trimmedOrigin = origin.trim();
+  let parsedOrigin;
 
-// Security middleware
+  try {
+    parsedOrigin = new URL(trimmedOrigin);
+  } catch {
+    throw new Error(
+      "CLIENT_URL must contain comma-separated HTTP(S) origins without paths."
+    );
+  }
+
+  if (
+    !["http:", "https:"].includes(parsedOrigin.protocol) ||
+    parsedOrigin.origin !== trimmedOrigin
+  ) {
+    throw new Error(
+      "CLIENT_URL must contain comma-separated HTTP(S) origins without paths."
+    );
+  }
+
+  return parsedOrigin.origin;
+});
+
+if (allowedOrigins.length === 0) {
+  throw new Error(
+    "CLIENT_URL must contain comma-separated HTTP(S) origins without paths."
+  );
+}
+
 app.use(helmet());
 
-// CORS configuration
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      const error = new Error("Origin is not allowed by CORS.");
+      error.status = 403;
+      return callback(error);
+    },
     credentials: true,
   })
 );
 
-// Request parsing
 app.use(express.json({ limit: "10kb" }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true, limit: "10kb", parameterLimit: 100 }));
 
-// Request logging
 if (process.env.NODE_ENV === "development") {
   app.use(morgan("dev"));
 }
 
-// Rate limiting
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 100,
-  standardHeaders: "draft-8",
+  standardHeaders: true,
   legacyHeaders: false,
 });
 
 app.use("/api", limiter);
 
-// Health check route
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
@@ -46,7 +78,6 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Not found handler
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -54,16 +85,33 @@ app.use((req, res) => {
   });
 });
 
-// Global error handler
 app.use((err, req, res, next) => {
-  console.error(err.stack);
+  if (res.headersSent) {
+    return next(err);
+  }
 
-  res.status(err.status || 500).json({
+  const statusCode =
+    Number.isInteger(err.status) && err.status >= 400 && err.status <= 599
+      ? err.status
+      : Number.isInteger(err.statusCode) &&
+          err.statusCode >= 400 &&
+          err.statusCode <= 599
+        ? err.statusCode
+        : 500;
+
+  if (statusCode >= 500) {
+    console.error(`Request failed (${err.name || "Error"}).`);
+  }
+
+  const messages = {
+    400: "Invalid request.",
+    403: "Origin is not allowed.",
+    413: "Request body is too large.",
+  };
+
+  res.status(statusCode).json({
     success: false,
-    message:
-      process.env.NODE_ENV === "development"
-        ? err.message
-        : "Internal server error",
+    message: messages[statusCode] || "Internal server error.",
   });
 });
 
