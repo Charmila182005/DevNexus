@@ -4,8 +4,8 @@ DevNexus is a MERN project workspace prototype for organizing project delivery,
 capturing reproducible bug reports, monitoring HTTP endpoints, and reviewing
 current project health. The backend provides authenticated APIs backed by
 MongoDB; the React application connects to the project, task, bug, monitoring,
-and project health APIs while clearly marking sections that still use sample
-or unavailable data.
+and project health APIs. Admins can provision Developer and Tester accounts
+and assign Testers to projects through authenticated, role-restricted APIs.
 
 ## Problem statement
 
@@ -19,18 +19,17 @@ reproducibility score that helps teams identify incomplete bug reports.
 ### DevPulse — projects and tasks
 
 - Project creation, listing, detail, update, and deletion use the authenticated
-  project API.
-- Projects are owned by the authenticated user; non-Admins can access only
-  projects they own.
+  project API. Admins see all projects; Developers see projects they own;
+  Testers see projects explicitly assigned to them by an Admin.
 - The Tasks page uses the authenticated Task API for listing, creation, and
-  status updates, with loading, empty, and error states.
-- Task creation and status updates were manually verified in the running
-  application and persisted after a browser refresh.
+  status updates, with loading, empty, and error states. Only Admins and
+  Developers can create or update tasks.
 - The Task API does not support assignees; the UI displays each task's creator.
 
 ### ReproFlow — bug reports
 
-- Authenticated users can submit and view project-scoped bug reports.
+- Authenticated users can submit and view bug reports for projects they can
+  access, including projects assigned to Testers.
 - Admins and Developers can update reports.
 - The backend calculates a ReproScore from report completeness and returns
   missing fields. ReproScore measures completeness; it does not prove that a
@@ -40,7 +39,7 @@ reproducibility score that helps teams identify incomplete bug reports.
 ### APIWatch — endpoint monitoring and incidents
 
 - Authenticated endpoint CRUD, manual checks, check history, latest check, and
-  check statistics.
+  check statistics. Endpoint management is available to Admins and Developers.
 - Scheduled checks run through `node-cron` after the MongoDB connection is
   established.
 - Failed checks create or update one active incident per endpoint; a successful
@@ -58,11 +57,9 @@ reproducibility score that helps teams identify incomplete bug reports.
 
 - Current project scores combine task completion, unresolved bugs, and API
   availability.
-- The dashboard, project detail, and Analytics pages display current health
-  results. Health is recalculated from current records; no health history or
-  historical trend snapshots are stored.
-- The live integration was verified in the running application with tasks, an
-  unresolved bug, and a successful API check contributing to project health.
+- The role dashboards, project detail, and Analytics pages display current
+  health results for projects the signed-in user can access. Health is
+  recalculated from current records; no historical snapshots are stored.
 - See [the formula documentation](backend/docs/project-health-scoring.md) for
   the response fields and exact rules.
 
@@ -120,7 +117,7 @@ DevNexus/
 │   │   ├── assets/
 │   │   ├── components/
 │   │   ├── context/        # Authentication context
-│   │   ├── data/           # Remaining sample data
+│   │   ├── data/           # Legacy sample fixtures; not used by live pages
 │   │   ├── pages/
 │   │   └── services/        # Axios and API clients
 │   ├── index.html
@@ -179,6 +176,27 @@ Configure these variables using the template as the source:
 Keep the local `.env` private and uncommitted. Do not copy real values into
 documentation, screenshots, issue reports, or logs.
 
+### Bootstrap the first Admin
+
+After configuring `backend/.env` with a reachable `MONGODB_URI`, run this once
+from the backend directory:
+
+```powershell
+npm run bootstrap:admin
+```
+
+The CLI interactively asks for the Admin name and email, then prompts twice for
+a password without echoing it. It always assigns the database role `Admin` and
+refuses to create an account if an Admin already exists. It does not display
+environment values or passwords. Public registration continues to create
+Developer accounts only.
+
+After the first Admin is available, subsequent accounts can be provisioned by
+an authenticated Admin through `POST /api/auth/users` with a selected
+`Admin`, `Developer`, or `Tester` role. That route is protected by the
+existing Admin authorization middleware; public registration cannot assign
+roles.
+
 ### Frontend
 
 There is no frontend `.env.example` or frontend environment-variable
@@ -212,6 +230,32 @@ normally available at `http://localhost:5173`. The configured `CLIENT_URL`
 must match the browser origin. The production frontend build can be generated
 with `npm run build` from `frontend`.
 
+## Role-based assessment demo
+
+Use the existing bootstrapped Admin account; do not create or promote users
+directly in MongoDB.
+
+1. Sign in as Admin and open **Users**. Create one Developer and one Tester
+   account using unique emails and passwords shared with the demo participants
+   through a private channel.
+2. Sign out. Sign in as the Developer and create a project. Add tasks and,
+   optionally, monitored endpoints using real project data.
+3. Sign out and sign back in as Admin. On **Projects**, select
+   **Manage project access** on the Developer's project card. Select the Tester
+   account and save. Clear its selection and save to remove project access.
+4. Sign out and sign in as the Tester. Confirm the assigned project appears,
+   submit a bug report, and review its status and ReproScore.
+5. Confirm the Tester navigation does not include Tasks, API monitoring,
+   Incidents, or Users. Directly opening role-restricted frontend routes
+   redirects to the Tester dashboard; backend write permissions are enforced
+   independently.
+6. Sign out and sign in as Developer to confirm the Developer dashboard and
+   owned-project task view. Sign in as Admin to confirm workspace totals,
+   user/role counts, project health, bugs, incidents, and monitors.
+
+No sample account credentials or seed users are included. The backend tests
+mock model operations and do not create or alter real MongoDB accounts.
+
 ## API reference
 
 All API routes are under `/api`. Responses are JSON. Except for the health
@@ -227,25 +271,32 @@ Authorization: Bearer <JWT>
 | Method | Path | Authentication |
 | --- | --- | --- |
 | `GET` | `/api/health` | Public liveness response |
-| `POST` | `/api/auth/register` | Public; registration allows Developer or Tester roles |
+| `POST` | `/api/auth/register` | Public; creates Developer accounts only |
 | `POST` | `/api/auth/login` | Public |
 | `GET` | `/api/auth/me` | Bearer JWT |
+| `GET` | `/api/auth/users` | Admin Bearer JWT; paginated user list and workspace role counts |
+| `POST` | `/api/auth/users` | Admin Bearer JWT; provisions an Admin, Developer, or Tester account |
 
-Registration defaults to Developer when no role is supplied. Public
-registration cannot create an Admin account. Authentication attempts are
-rate-limited.
+Public registration does not accept a role field and always creates a
+Developer. The first Admin is created through the one-time interactive backend
+CLI; subsequent account provisioning and user listing require an authenticated
+Admin. The user-list API returns only name, email, role, and creation time, and
+never returns password hashes. Authentication attempts and failed API requests
+are rate-limited by client IP; authenticated API requests are limited to 100 per
+user per 15-minute window.
 
 ### Projects and health
 
 | Method | Path | Access |
 | --- | --- | --- |
-| `GET` | `/api/projects` | Authenticated; Admin sees all, others see owned projects |
+| `GET` | `/api/projects` | Authenticated; Admin sees all, Developers see owned, Testers see owned or assigned |
 | `POST` | `/api/projects` | Admin or Developer; new project owner is the signed-in user |
 | `GET` | `/api/projects/health` | Authenticated; project access rules apply |
 | `GET` | `/api/projects/:projectId/health` | Authenticated; project access rules apply |
 | `GET` | `/api/projects/:projectId` | Authenticated; project access rules apply |
 | `PATCH` | `/api/projects/:projectId` | Admin or Developer; project access rules apply |
 | `DELETE` | `/api/projects/:projectId` | Admin or Developer; project access rules apply |
+| `PUT` | `/api/projects/:projectId/testers` | Admin only; assigns existing Tester accounts to a project |
 
 ### Tasks
 
@@ -288,14 +339,18 @@ rate-limited.
 The supported roles are `Admin`, `Developer`, and `Tester`.
 
 - Admins can access all projects and their scoped data.
-- Developers and Testers can access only projects they own.
+- Developers can access projects they own. Testers can access projects they
+  own or that an Admin explicitly assigned to them.
 - Admins and Developers can create or modify projects, tasks, and monitors,
   and can update incidents, subject to project/endpoint ownership checks.
-  Testers are read-only for tasks, monitors, and incidents.
+  Testers can read tasks and project health for assigned projects, submit bug
+  reports, and cannot manage projects, tasks, monitors, or incidents.
 - Any authenticated role can create a bug report in an accessible project;
   only Admins and Developers can update bug reports.
 - Project ownership and user identity are derived from the authenticated
   request, not trusted from client-supplied ownership fields.
+- Project Tester membership changes require an Admin and a list of existing
+  accounts whose database role is `Tester`.
 
 ## Health v1 scoring
 
@@ -341,55 +396,55 @@ counts.
 
 ### Backend
 
-The backend uses Node.js's built-in test runner. There is no `test` script in
-`backend/package.json`; run the suite from the backend directory:
+The backend uses Node.js's built-in test runner. Run the suite from the backend directory:
 
 ```powershell
 Set-Location backend
-node --test
+npm test
 ```
 
-The suite covers ReproScore, Task API validation and ownership/role behavior,
-Health v1 calculations and access, and APIWatch security and incident-state
-behavior. The repository test run completed with **26 passed, 0 failed**.
-These are unit/controller-level tests with mocked model operations; they do
-not verify a live MongoDB Atlas deployment or real outbound endpoint monitoring.
+The suite covers authentication and token-role checks, protected account
+provisioning and listing, project Tester membership, Task API validation and
+authorization, ReproScore, Health v1 calculations and access, and APIWatch
+security and incident-state behavior. These are unit/controller-level tests
+with mocked model operations; they do not verify a live MongoDB Atlas
+deployment or real outbound endpoint monitoring.
 
 ### Frontend
 
 Run these scripts from `frontend`:
 
 ```powershell
+npm test
 npm run lint
 npm run build
 ```
 
-Both frontend checks passed.
-The frontend package does not define a test script or include a configured
-frontend test runner.
+Frontend tests use Node's built-in test runner and cover role-scoped bug
+summaries and real task completion/due-date metrics. There are no React
+component/browser automation tests configured.
 
 ## Known limitations and unverified integration
 
 - The Task API has no assignee field; the frontend displays task creators
   instead of assignments.
-- There is no activity-feed API. The dashboard labels Recent Activity as
-  unconnected and does not display fabricated activity rows.
-- The dashboard's endpoint preview is not connected; live monitor records and
-  latest checks are available from the APIWatch page.
-- Analytics still contains sample delivery and incident metrics; its page
-  marks those metrics as sample data. Project health is current-only and has no
-  historical snapshots.
-- The application shell still has fixed demo-workspace branding and a static
-  incident navigation badge; those elements are not backend-derived.
+- There is no activity-feed API, so the dashboards do not display fabricated
+  activity rows.
+- Analytics and project health show current API-backed records only; there are
+  no historical health snapshots, time-series trends, or incident-free streak
+  data.
+- Password recovery is not implemented; users must contact an Admin for
+  account assistance.
 - The frontend API base URL is hard-coded to localhost; no frontend
-  `.env.example` is present.
-- Public registration supports Developer and Tester only. No Admin bootstrap,
-  seed, or user-administration flow is documented in the repository.
+  `.env.example` is present. For local assessment use, the API must run at
+  `http://localhost:5000`; a different deployment requires updating the
+  frontend API configuration.
+- Public registration creates Developer accounts only. Tester and additional
+  privileged accounts must be provisioned by an authenticated Admin; the
+  first Admin uses the one-time bootstrap CLI.
 - Backend tests do not connect to Atlas or make real outbound monitoring
   requests. Live deployment, Atlas configuration, and production CORS settings
   must be verified separately.
-- The test suite has no dedicated login/registration integration tests;
-  role middleware is exercised by the Task API tests.
 
 ## Screenshots
 

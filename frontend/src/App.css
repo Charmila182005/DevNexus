@@ -139,7 +139,7 @@
 .endpoint-preview-row { display: flex; min-height: 43px; align-items: center; gap: 8px; border-top: 1px solid #f1f2f6; }
 .endpoint-preview-row:first-child { border-top: 0; }
 .status-pulse { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: #23ae80; box-shadow: 0 0 0 3px #23ae801b; }
-.status-pulse.pulse-warn { background: #e3a34e; box-shadow: 0 0 0 3px #e3a34e20; }
+.status-pulse.pulse-warn { background: #e3a34e; box-shadow: 0 0 0 3px #e3a34e20; }.status-pulse.pulse-neutral { background: #a0a2b0; box-shadow: 0 0 0 3px #a0a2b01b; }
 .endpoint-preview-name { min-width: 0; flex: 1; overflow: hidden; color: #55586d; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
 .response-time { color: #777b8e; font-size: 9px; }
 .badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border: 1px solid transparent; border-radius: 20px; font-size: 8px; font-weight: 600; white-space: nowrap; }
@@ -163,6 +163,8 @@
 .health-track { height: 6px; }.health-fill { display: block; height: 100%; border-radius: inherit; background: #685ae0; }.health-fill-warn { background: #e1a34b; }
 .project-card-metrics { display: flex; gap: 16px; margin: 15px 0; color: #898c9d; font-size: 9px; }.project-card-metrics span { display: flex; align-items: center; gap: 5px; }
 .project-card-footer { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; border-top: 1px solid #f0f1f5; }
+.project-access-action { margin-top: 10px; }
+.project-access-action .button { width: 100%; }
 .avatar-stack { display: flex; padding-left: 2px; }.avatar-stack .avatar { width: 23px; height: 23px; margin-left: -3px; font-size: 7px; }
 .project-summary-strip, .table-footnote { display: flex; justify-content: space-between; gap: 10px; color: #a0a2af; font-size: 9px; }.project-summary-strip span:first-child, .table-footnote span:first-child { display: flex; align-items: center; gap: 6px; }
 .project-result-count { color: #858899; font-size: 10px; }
@@ -176,6 +178,12 @@
 .project-field input, .project-field select, .project-field textarea { width: 100%; min-height: 35px; padding: 8px 10px; color: #45485c; border: 1px solid #e8e9ef; border-radius: 6px; background: #fff; font: inherit; font-size: 10px; font-weight: 400; }
 .project-field textarea { min-height: 70px; resize: vertical; }
 .project-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.project-member-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin-top: 8px; }
+.project-member-option { display: flex; min-width: 0; align-items: center; gap: 9px; padding: 10px; border: 1px solid #eceef3; border-radius: 7px; cursor: pointer; }
+.project-member-option input { accent-color: #6758e8; }
+.project-member-option span { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.project-member-option strong { overflow: hidden; color: #414357; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.project-member-option small, .password-reset-note { color: #999cab; font-size: 9px; }
 .project-notice { display: flex; justify-content: space-between; padding: 9px 12px; color: #1b805e; border: 1px solid #d9eee5; border-radius: 7px; background: #f0faf5; font-size: 10px; }
 .project-notice button { color: inherit; border: 0; background: transparent; font-size: 16px; line-height: 1; }
 .empty-action { display: flex; justify-content: center; padding: 0 16px 18px; }
@@ -273,7 +281,8 @@
 .field-error { margin: -2px 0 10px; color: #b9514e; font-size: 9px; line-height: 1.4; }
 .field-hint { margin: -2px 0 10px; color: #9698a7; font-size: 8px; line-height: 1.4; }
 .login-error { margin: 0 0 12px; padding: 9px 10px; color: #a95150; border: 1px solid #f2dddd; border-radius: 7px; background: #fff5f4; font-size: 9px; line-height: 1.45; }
-.auth-switch { margin: 18px 0 0; color: #898b9a; font-size: 9px; text-align: center; }
+.login-footnote { margin: 14px 0 0; }
+.auth-switch { margin: 14px 0 0; color: #898b9a; font-size: 9px; text-align: center; }
 .auth-switch a { color: #6257c9; font-weight: 600; }
 .auth-switch a:hover { text-decoration: underline; }
 .registration-success { display: flex; align-items: center; flex-direction: column; gap: 9px; padding: 4px 0 12px; color: #18845f; text-align: center; }

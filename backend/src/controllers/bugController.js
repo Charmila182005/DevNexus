@@ -3,7 +3,11 @@ const Project = require("../models/Project")
 const { calculateReproScore } = require("../utils/reproScore")
 
 function projectAccessFilter(user) {
-  return user.role === "Admin" ? {} : { owner: user._id }
+  if (user.role === "Admin") return {}
+  if (user.role === "Tester") {
+    return { $or: [{ owner: user._id }, { members: user._id }] }
+  }
+  return { owner: user._id }
 }
 
 async function findAccessibleProject(projectId, user) {
@@ -21,7 +25,7 @@ async function getVisibleProjectIds(user) {
 function populateBug(query) {
   return query
     .populate("project", "name status priority owner")
-    .populate("reporter", "name email role")
+    .populate("reporter", "name role")
 }
 
 function bugResponse(bug) {
@@ -169,4 +173,10 @@ async function updateBug(req, res, next) {
   }
 }
 
-module.exports = { createBug, getBug, listBugs, updateBug }
+module.exports = {
+  createBug,
+  getBug,
+  listBugs,
+  projectAccessFilter,
+  updateBug,
+}

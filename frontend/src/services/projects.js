@@ -23,3 +23,8 @@ export async function updateProject(projectId, project) {
 export async function deleteProject(projectId) {
   await api.delete(`/projects/${projectId}`)
 }
+
+export async function updateProjectTesters(projectId, testerIds) {
+  const response = await api.put(`/projects/${projectId}/testers`, { testerIds })
+  return response.data.data.project
+}

@@ -26,6 +26,7 @@ import {
   ProjectsPage,
   RegistrationPage,
   TasksPage,
+  UsersPage,
 } from './pages/Pages'
 
 import './App.css'
@@ -46,6 +47,16 @@ function ProtectedRoute({ children }) {
         state={{ from: location }}
       />
     )
+  }
+
+  return children
+}
+
+function RoleRoute({ allowedRoles, children }) {
+  const { user } = useAuth()
+
+  if (!allowedRoles.includes(user?.role)) {
+    return <Navigate to="/" replace />
   }
 
   return children
@@ -83,13 +94,14 @@ function AppRoutes() {
         <Route index element={<DashboardPage />} />
         <Route path="projects" element={<ProjectsPage />} />
         <Route path="projects/:projectId" element={<ProjectDetailPage />} />
-        <Route path="tasks" element={<TasksPage />} />
+        <Route path="users" element={<RoleRoute allowedRoles={['Admin']}><UsersPage /></RoleRoute>} />
+        <Route path="tasks" element={<RoleRoute allowedRoles={['Admin', 'Developer']}><TasksPage /></RoleRoute>} />
         <Route path="bugs" element={<BugReportsPage />} />
         <Route path="bugs/:bugId" element={<BugDetailPage />} />
-        <Route path="monitoring" element={<ApiMonitoringPage />} />
-        <Route path="monitoring/:monitorId" element={<MonitorDetailPage />} />
-        <Route path="incidents" element={<IncidentsPage />} />
-        <Route path="incidents/:incidentId" element={<IncidentDetailPage />} />
+        <Route path="monitoring" element={<RoleRoute allowedRoles={['Admin', 'Developer']}><ApiMonitoringPage /></RoleRoute>} />
+        <Route path="monitoring/:monitorId" element={<RoleRoute allowedRoles={['Admin', 'Developer']}><MonitorDetailPage /></RoleRoute>} />
+        <Route path="incidents" element={<RoleRoute allowedRoles={['Admin', 'Developer']}><IncidentsPage /></RoleRoute>} />
+        <Route path="incidents/:incidentId" element={<RoleRoute allowedRoles={['Admin', 'Developer']}><IncidentDetailPage /></RoleRoute>} />
         <Route path="analytics" element={<AnalyticsPage />} />
       </Route>
 

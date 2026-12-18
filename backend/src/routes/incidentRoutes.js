@@ -6,6 +6,7 @@ const {
 } = require("../controllers/incidentController")
 const authenticate = require("../middleware/authenticate")
 const authorizeRoles = require("../middleware/authorizeRoles")
+const { authenticatedApiRateLimit } = require("../middleware/apiRateLimits")
 const {
   validateIncidentId,
   validateIncidentUpdate,
@@ -15,6 +16,7 @@ const {
 const router = express.Router()
 
 router.use(authenticate)
+router.use(authenticatedApiRateLimit)
 router.get("/", validatePagination, listIncidents)
 router.get("/:incidentId", validateIncidentId, getIncident)
 router.put(

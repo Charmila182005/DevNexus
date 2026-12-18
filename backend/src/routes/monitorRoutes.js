@@ -12,6 +12,7 @@ const {
 } = require("../controllers/monitorController")
 const authenticate = require("../middleware/authenticate")
 const authorizeRoles = require("../middleware/authorizeRoles")
+const { authenticatedApiRateLimit } = require("../middleware/apiRateLimits")
 const {
   validateMonitoredEndpointBody,
   validateMonitorId,
@@ -22,6 +23,7 @@ const {
 const router = express.Router()
 
 router.use(authenticate)
+router.use(authenticatedApiRateLimit)
 router.get("/", validateMonitorListQuery, getAllMonitoredEndpoints)
 router.post(
   "/",

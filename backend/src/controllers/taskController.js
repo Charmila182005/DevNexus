@@ -2,7 +2,11 @@ const Project = require("../models/Project");
 const Task = require("../models/Task");
 
 function projectAccessFilter(user) {
-  return user.role === "Admin" ? {} : { owner: user._id };
+  if (user.role === "Admin") return {};
+  if (user.role === "Tester") {
+    return { $or: [{ owner: user._id }, { members: user._id }] };
+  }
+  return { owner: user._id };
 }
 
 async function findAccessibleProject(projectId, user) {
