@@ -344,13 +344,50 @@ Frontend tests use Node's built-in test runner and cover role-scoped bug summari
 - Public registration creates Developer accounts only. Tester and additional privileged accounts must be provisioned by an authenticated Admin; the first Admin uses the one-time bootstrap CLI.
 - Backend tests do not connect to Atlas or make real outbound monitoring requests. Live deployment, Atlas configuration, and production CORS settings must be verified separately.
 
+
 ## Screenshots
 
-### Dashboard
+### Admin Dashboard
 
-![Dashboard](screenshots/dashboard.webp)
+![Admin Dashboard](screenshots/admin-dashboard.png)
 
-*Project health, completed tasks, unresolved bugs, and API availability overview.*
+*Workspace-wide project overview, project health, users, bugs, incidents, and API monitors.*
+
+### Developer Dashboard
+
+![Developer Dashboard](screenshots/developer-dashboard.png)
+
+*Developer project overview, task completion, unresolved bugs, and project health.*
+
+### Tester Dashboard
+
+![Tester Dashboard](screenshots/tester-dashboard.png)
+
+*Tester quality dashboard, accessible projects, submitted bug reports, and ReproScore.*
+
+### Projects and Tasks
+
+![Projects and Tasks](screenshots/tasks.webp)
+
+*Project and task management workflows.*
+
+### Bug Reports — ReproFlow
+
+![Bug Reports](screenshots/bug-reports.webp)
+
+*Bug triage with severity, ReproScore, reporter, status, and project context.*
+
+### API Monitoring — APIWatch
+
+![API Monitoring](screenshots/api-monitoring.webp)
+
+*Monitored endpoints, response status, and recent availability checks.*
+
+### Dashboard Overview
+
+![Dashboard Overview](screenshots/dashboard.webp)
+
+*Project health and operational overview.*
 
 ### Tasks
 
