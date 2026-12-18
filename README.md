@@ -62,6 +62,19 @@ The application is built using MongoDB, Express.js, React.js, and Node.js.
 
 It includes authentication, role-based access control, persistent database operations, request validation, error handling, automated backend and frontend tests, and a responsive frontend.
 
+### Live deployment
+
+DevNexus is deployed and accessible online.
+
+- **Frontend application:** https://devnexus-frontend.onrender.com
+- **Backend API:** https://devnexus-api-ibr6.onrender.com
+- **Backend health check:** https://devnexus-api-ibr6.onrender.com/api/health
+- **Source code:** https://github.com/Charmila182005/DevNexus
+
+The frontend is hosted on Render as a Static Site, while the Express.js backend runs as a Render Web Service. MongoDB Atlas is used for cloud database persistence.
+
+**Deployment note:** The backend uses Render's free instance, which may spin down after inactivity. The first request after an idle period may take longer to respond.
+
 ## 2. Problem statement
 
 During software development, project information is often distributed across different tools and workflows.
@@ -987,13 +1000,12 @@ Set-Location frontend
 npm install
 ```
 
-The frontend API client currently targets:
+The frontend API client reads its backend URL from the Vite environment variable `VITE_API_URL`.
 
-```text
-http://localhost:5000/api
-```
+For local development, create a file named `frontend/.env` and add:
 
-There is no frontend `.env.example` or configurable frontend API environment variable in the current implementation.
+```env
+VITE_API_URL=http://localhost:5000/api
 
 ---
 
@@ -1235,11 +1247,11 @@ DevNexus is a working project prototype, and some capabilities remain outside th
 - There is no activity-feed API, so dashboards do not display fabricated activity records.
 - Project health and analytics use current API-backed records. Historical health snapshots and time-series trends are not implemented.
 - Password recovery is not implemented. Users must contact an Admin for account assistance.
-- The frontend API base URL is hard-coded to `http://localhost:5000/api`.
-- There is no frontend `.env.example` or configurable frontend API environment variable.
+- The frontend API URL is configurable through the `VITE_API_URL` environment variable. The application falls back to `http://localhost:5000/api` when the variable is not configured.
+- A frontend `.env.example` file is not currently included.
 - Public registration creates Developer accounts only. Tester and additional privileged accounts must be provisioned by an authenticated Admin.
 - Backend tests use mocked database operations and do not connect to Atlas or make real outbound monitoring requests.
-- Live production deployment and production CORS configuration have not been verified.
+- The production application is deployed on Render and uses MongoDB Atlas. The free backend instance may spin down after inactivity, so scheduled APIWatch checks do not run continuously while the backend is asleep.
 - The incident failure and recovery lifecycle has not been fully tested against live external monitoring conditions.
 - There are no React component or browser automation tests configured.
 
