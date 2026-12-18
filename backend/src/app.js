@@ -1,10 +1,14 @@
-
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
 const rateLimit = require("express-rate-limit");
 const authRoutes = require("./routes/authRoutes");
+const projectRoutes = require("./routes/projectRoutes");
+const bugRoutes = require("./routes/bugRoutes");
+const monitorRoutes = require("./routes/monitorRoutes");
+const incidentRoutes = require("./routes/incidentRoutes");
+const taskRoutes = require("./routes/taskRoutes");
 
 const app = express();
 
@@ -41,20 +45,18 @@ if (allowedOrigins.length === 0) {
 
 app.use(helmet());
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
 
-      const error = new Error("Origin is not allowed by CORS.");
-      error.status = 403;
-      return callback(error);
-    },
-    credentials: true,
-  })
-);
+    const error = new Error("Origin is not allowed by CORS.");
+    error.status = 403;
+    return callback(error);
+  },
+  credentials: true,
+}));
 
 app.use(express.json({ limit: "10kb" }));
 app.use(
@@ -87,6 +89,11 @@ app.get("/api/health", (req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/projects", projectRoutes);
+app.use("/api/bugs", bugRoutes);
+app.use("/api/monitors", monitorRoutes);
+app.use("/api/incidents", incidentRoutes);
+app.use("/api/tasks", taskRoutes);
 
 // Not found handler
 app.use((req, res) => {
@@ -102,7 +109,9 @@ app.use((err, req, res, next) => {
   }
 
   const statusCode =
-    Number.isInteger(err.status) && err.status >= 400 && err.status <= 599
+    Number.isInteger(err.status) &&
+    err.status >= 400 &&
+    err.status <= 599
       ? err.status
       : Number.isInteger(err.statusCode) &&
           err.statusCode >= 400 &&

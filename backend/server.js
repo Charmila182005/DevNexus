@@ -3,6 +3,7 @@ require("dotenv").config();
 
 const connectDB = require("./src/config/db");
 const { getAuthConfig } = require("./src/config/auth");
+const { startMonitoringScheduler } = require("./src/services/monitorScheduler");
 
 const DEFAULT_PORT = 5000;
 
@@ -32,6 +33,7 @@ async function startServer() {
     server.once("listening", resolve);
   });
 
+  startMonitoringScheduler();
   console.log(`DevNexus API listening on port ${port}.`);
 }
 

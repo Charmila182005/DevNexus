@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
   AlertTriangle,
@@ -12,11 +12,13 @@ import {
   Command,
   LayoutDashboard,
   ListTodo,
+  LogOut,
   Menu,
   Search,
   Settings,
   X,
 } from 'lucide-react'
+import { useAuth } from '../context/useAuth'
 
 const navigation = [
   { label: 'Dashboard', to: '/', icon: LayoutDashboard },
@@ -41,8 +43,32 @@ const pageTitles = {
 function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
+  const navigate = useNavigate()
+  const { user, logout } = useAuth()
   const projectDetail = location.pathname.startsWith('/projects/')
-  const title = projectDetail ? 'Project overview' : pageTitles[location.pathname] || 'Dashboard'
+  const monitorDetail = location.pathname.startsWith('/monitoring/')
+  const incidentDetail = location.pathname.startsWith('/incidents/')
+  const title = projectDetail
+    ? 'Project overview'
+    : monitorDetail
+      ? 'Endpoint details'
+      : incidentDetail
+        ? 'Incident details'
+        : pageTitles[location.pathname] || 'Dashboard'
+  const userName = user?.name || 'User'
+  const userRole = user?.role || ''
+  const initials = userName
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('') || '?'
+
+  function handleLogout() {
+    logout()
+    navigate('/login', { replace: true })
+  }
 
   return (
     <div className="app-shell">
@@ -81,9 +107,17 @@ function AppShell() {
           <NavLink className="nav-link" to="/analytics"><CircleHelp size={17} /><span>Help center</span></NavLink>
           <button className="nav-link"><Settings size={17} /><span>Settings</span></button>
           <div className="profile-card">
-            <div className="avatar avatar-purple">JD</div>
-            <div className="profile-copy"><strong>Jordan Davis</strong><span>Admin</span></div>
-            <button className="icon-button profile-menu" aria-label="Profile options"><ChevronDown size={15} /></button>
+            <div className="avatar avatar-purple" aria-hidden="true">{initials}</div>
+            <div className="profile-copy"><strong>{userName}</strong><span>{userRole}</span></div>
+            <button
+              className="icon-button profile-menu"
+              type="button"
+              onClick={handleLogout}
+              aria-label="Sign out"
+              title="Sign out"
+            >
+              <LogOut size={15} />
+            </button>
           </div>
         </div>
       </aside>
@@ -96,7 +130,7 @@ function AppShell() {
             <span className="demo-pill"><span />Demo workspace</span>
             <button className="search-trigger" aria-label="Search"><Search size={16} /><span>Search</span><kbd>⌘ K</kbd></button>
             <button className="icon-button notification-button" aria-label="Notifications"><Bell size={18} /><i /></button>
-            <div className="avatar avatar-photo" aria-label="Jordan Davis">JD</div>
+            <div className="avatar avatar-photo" aria-label={userName}>{initials}</div>
           </div>
         </header>
         <main className="main-content"><Outlet /></main>
