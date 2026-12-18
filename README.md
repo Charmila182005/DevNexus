@@ -419,8 +419,11 @@ frontend test runner.
 
 ## AI-assisted development
 
-- **Code0:** The `.code0/tasks/` directory contains planning and task-tracking
-  records. These records are not evidence that Code0 implemented source code;
-  no implementation work is attributed to Code0 here.
-- **Copilot Agent:** Copilot Agent was used for frontend integration and
-  documentation work.
+AI tools were used as development assistants during the planning, implementation, debugging, and documentation process.
+
+- **Code0:** Used for project planning and task organization. The project structure and development tasks were planned with Code0.
+- **GitHub Copilot Agent:** Used to assist with frontend integration, connecting UI components to backend APIs, and documentation improvements.
+- **Developer involvement:** I configured the development environment, set up MongoDB Atlas, integrated and tested application workflows, reviewed generated code, resolved issues, ran backend tests, and verified frontend linting and production builds.
+- **Verification:** The backend test suite completed with 26 passing tests. Frontend linting and production builds also passed.
+
+AI-generated suggestions were reviewed and tested as part of the development process. I take responsibility for understanding and explaining the submitted implementation.
