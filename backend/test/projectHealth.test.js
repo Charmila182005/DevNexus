@@ -208,7 +208,7 @@ test("health queries use active endpoints and the trailing 30-day check window",
   assert.equal(health.components.apiAvailability.score, 50);
 });
 
-test("project health queries reuse Admin and owner-only project access", async (t) => {
+test("project health queries respect Admin, owner, and Tester membership access", async (t) => {
   const originalFindOne = Project.findOne;
   const originalCalculate =
     projectHealthService.calculateProjectHealthForProjects;
@@ -227,7 +227,7 @@ test("project health queries reuse Admin and owner-only project access", async (
     owner: userId,
   });
   assert.deepEqual(projectAccessFilter({ role: "Tester", _id: userId }), {
-    owner: userId,
+    $or: [{ owner: userId }, { members: userId }],
   });
 
   Project.findOne = (filter) => {
@@ -257,7 +257,10 @@ test("project health queries reuse Admin and owner-only project access", async (
     }
   );
 
-  assert.deepEqual(queryFilter, { _id: String(projectId), owner: userId });
+  assert.deepEqual(queryFilter, {
+    _id: String(projectId),
+    $or: [{ owner: userId }, { members: userId }],
+  });
   assert.equal(res.statusCode, 404);
   assert.equal(calculatedProjects, undefined);
 });

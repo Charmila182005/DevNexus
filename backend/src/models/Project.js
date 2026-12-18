@@ -51,6 +51,13 @@ const projectSchema = new mongoose.Schema(
       immutable: true,
       index: true,
     },
+    members: {
+      type: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      }],
+      default: [],
+    },
   },
   {
     timestamps: true,

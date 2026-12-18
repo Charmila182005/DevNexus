@@ -6,7 +6,6 @@ const incidentSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "MonitoredEndpoint",
       required: true,
-      index: true,
     },
     project: {
       type: mongoose.Schema.Types.ObjectId,

@@ -6,6 +6,7 @@ const {
 } = require("../controllers/taskController");
 const authenticate = require("../middleware/authenticate");
 const authorizeRoles = require("../middleware/authorizeRoles");
+const { authenticatedApiRateLimit } = require("../middleware/apiRateLimits");
 const {
   validateTaskBody,
   validateTaskId,
@@ -16,6 +17,7 @@ const {
 const router = express.Router();
 
 router.use(authenticate);
+router.use(authenticatedApiRateLimit);
 router.get("/", validateTaskListQuery, listTasks);
 router.post(
   "/",

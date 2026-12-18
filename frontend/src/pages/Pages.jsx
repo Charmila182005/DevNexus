@@ -11,20 +11,20 @@ import {
   Clock3,
   Command,
   Edit3,
-  Filter,
   FolderKanban,
   Gauge,
+  ListTodo,
   Plus,
   RefreshCw,
   ShieldCheck,
   Signal,
   Trash2,
+  Users,
   X,
 } from 'lucide-react'
 import {
   Badge,
   DataTable,
-  DemoNotice,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -38,6 +38,7 @@ import {
   deleteProject as deleteProjectRequest,
   getProject as getProjectRequest,
   listProjects,
+  updateProjectTesters as updateProjectTestersRequest,
   updateProject as updateProjectRequest,
 } from '../services/projects'
 import {
@@ -68,6 +69,8 @@ import {
   listTasks as listTasksRequest,
   updateTaskStatus as updateTaskStatusRequest,
 } from '../services/tasks'
+import { createUser, listUsers } from '../services/users'
+import { dashboardLoadError, getRoleScopedBugs, summarizeTasks } from '../dashboardMetrics'
 
 function ActionButton({ children, secondary = false, ...props }) {
   return <button className={`button ${secondary ? 'button-secondary' : 'button-primary'}`} {...props}>{children}</button>
@@ -159,8 +162,20 @@ function projectErrorMessage(error, action) {
   if (status === 403) return 'You do not have permission to perform this action.'
   if (status === 404) return 'This project could not be found or is no longer available.'
   if (status === 400) return 'Check the project details and try again.'
+  if (status === 429) return 'Too many requests. Wait briefly, then retry loading projects.'
   if (!error.response) return 'Unable to reach the project service. Check your connection.'
   return `Unable to ${action} the project right now. Please try again later.`
+}
+
+function userErrorMessage(error, action) {
+  const status = error.response?.status
+
+  if (status === 401) return 'Your session has expired. Sign in again to continue.'
+  if (status === 403) return 'Only an Admin can manage workspace accounts.'
+  if (status === 409) return 'An account with this email already exists.'
+  if (status === 400) return 'Check the account details and try again.'
+  if (!error.response) return 'Unable to reach the account service. Check your connection.'
+  return `Unable to ${action} workspace accounts right now. Please try again later.`
 }
 
 function taskErrorMessage(error, action) {
@@ -188,6 +203,7 @@ function getProjectHealthErrorMessage(error) {
   if (status === 401) return 'Your session has expired. Sign in again to continue.'
   if (status === 403) return 'You do not have permission to view this project health data.'
   if (status === 404) return 'This project health report is unavailable.'
+  if (status === 429) return 'Too many requests. Wait briefly, then retry loading project health.'
   if (!error.response) return 'Unable to reach the project health service. Check your connection.'
   return 'Unable to load project health right now. Please try again later.'
 }
@@ -244,64 +260,136 @@ function getPortfolioHealthSummary(items) {
   }
 }
 
-function getDashboardMetrics(items) {
-  const totals = {
-    completedTasks: 0,
-    totalTasks: 0,
-    unresolvedBugs: 0,
-    hasBugData: false,
-    activeEndpointCount: 0,
-    apiAvailabilityTotal: 0,
-    endpointsWithChecks: 0,
-  }
 
-  for (const item of items) {
-    const components = item.health?.components
-    const taskComponent = components?.tasks
-    const bugComponent = components?.bugs
-    const apiComponent = components?.apiAvailability
-
-    if (Number.isFinite(taskComponent?.sampleCount) && Number.isFinite(taskComponent?.completedCount)) {
-      totals.totalTasks += taskComponent.sampleCount
-      totals.completedTasks += taskComponent.completedCount
-    }
-
-    if (bugComponent?.available === true && Number.isFinite(bugComponent.unresolvedCount)) {
-      totals.unresolvedBugs += bugComponent.unresolvedCount
-      totals.hasBugData = true
-    }
-
-    if (Number.isFinite(apiComponent?.activeEndpointCount)) {
-      totals.activeEndpointCount += apiComponent.activeEndpointCount
-    }
-
-    if (
-      apiComponent?.available === true
-      && Number.isFinite(apiComponent.score)
-      && Number.isFinite(apiComponent.endpointsWithChecks)
-      && apiComponent.endpointsWithChecks > 0
-    ) {
-      totals.apiAvailabilityTotal += apiComponent.score * apiComponent.endpointsWithChecks
-      totals.endpointsWithChecks += apiComponent.endpointsWithChecks
-    }
-  }
-
-  return {
-    ...totals,
-    taskCompletion: totals.totalTasks > 0
-      ? (totals.completedTasks / totals.totalTasks) * 100
-      : null,
-    unresolvedBugs: totals.hasBugData ? totals.unresolvedBugs : null,
-    apiAvailability: totals.endpointsWithChecks > 0
-      ? totals.apiAvailabilityTotal / totals.endpointsWithChecks
-      : null,
-  }
+function getEntityId(value) {
+  return value?._id || value?.id || value
 }
 
-function dashboardMetricNote(loading, error, availableNote) {
-  if (loading) return 'Loading live project data'
-  if (error) return 'Unavailable: project health data could not be loaded'
-  return availableNote
+function sameEntityId(left, right) {
+  const leftId = getEntityId(left)
+  const rightId = getEntityId(right)
+  return leftId !== undefined && rightId !== undefined && String(leftId) === String(rightId)
+}
+
+async function getAllDashboardBugs() {
+  const limit = 100
+  const firstPage = await listBugs({ page: 1, limit })
+  const allBugs = [...firstPage.bugs]
+
+  for (let page = 2; page <= firstPage.pagination.pages; page += 1) {
+    const result = await listBugs({ page, limit })
+    allBugs.push(...result.bugs)
+  }
+
+  return allBugs
+}
+
+async function getAllDashboardMonitors() {
+  const limit = 100
+  const firstPage = await listMonitors({ page: 1, limit })
+  const allEndpoints = [...firstPage.endpoints]
+
+  for (let page = 2; page <= firstPage.pagination.pages; page += 1) {
+    const result = await listMonitors({ page, limit })
+    allEndpoints.push(...result.endpoints)
+  }
+
+  return allEndpoints
+}
+
+async function getAllDashboardIncidents() {
+  const limit = 100
+  const firstPage = await listIncidents({ page: 1, limit })
+  const allIncidents = [...firstPage.incidents]
+
+  for (let page = 2; page <= firstPage.pagination.pages; page += 1) {
+    const result = await listIncidents({ page, limit })
+    allIncidents.push(...result.incidents)
+  }
+
+  return allIncidents
+}
+
+function useRoleDashboardData(role, userId) {
+  const [requestVersion, setRequestVersion] = useState(0)
+  const [state, setState] = useState({
+    loading: true,
+    projects: [],
+    tasks: [],
+    bugs: [],
+    monitors: [],
+    incidents: [],
+    userSummary: {},
+    errors: {},
+  })
+
+  useEffect(() => {
+    let active = true
+
+    async function load() {
+      setState({
+        loading: true,
+        projects: [],
+        tasks: [],
+        bugs: [],
+        monitors: [],
+        incidents: [],
+        userSummary: {},
+        errors: {},
+      })
+
+      const requests = { projects: getAllAccessibleProjects() }
+      if (role === 'Admin') {
+        requests.tasks = getAllTasks()
+        requests.bugs = getAllDashboardBugs()
+        requests.monitors = getAllDashboardMonitors()
+        requests.incidents = getAllDashboardIncidents()
+        requests.users = listUsers({ page: 1, limit: 1 })
+      } else if (role === 'Developer') {
+        requests.tasks = getAllTasks()
+        requests.bugs = getAllDashboardBugs()
+        requests.monitors = getAllDashboardMonitors()
+      } else if (role === 'Tester') {
+        requests.bugs = getAllDashboardBugs()
+      }
+
+      const entries = await Promise.all(
+        Object.entries(requests).map(async ([key, request]) => {
+          try {
+            return [key, { items: await request, error: '' }]
+          } catch (error) {
+            return [key, { items: [], error: dashboardLoadError(error) }]
+          }
+        })
+      )
+
+      if (!active) return
+
+      const result = Object.fromEntries(entries)
+      setState({
+        loading: false,
+        projects: result.projects.items,
+        tasks: result.tasks?.items || [],
+        bugs: result.bugs?.items || [],
+        monitors: result.monitors?.items || [],
+        incidents: result.incidents?.items || [],
+        userSummary: result.users?.items?.roleCounts || {},
+        errors: Object.fromEntries(
+          Object.entries(result).filter(([, value]) => value.error).map(([key, value]) => [key, value.error])
+        ),
+      })
+    }
+
+    load()
+    return () => {
+      active = false
+    }
+  }, [requestVersion, role, userId])
+
+  return {
+    ...state,
+    retry: () => setRequestVersion((version) => version + 1),
+  }
 }
 
 function healthStatusLabel(status) {
@@ -559,116 +647,465 @@ export function DashboardPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const projectHealth = useProjectHealthList()
-  const portfolio = getPortfolioHealthSummary(projectHealth.items)
-  const metrics = getDashboardMetrics(projectHealth.items)
+  const role = user?.role
+  const userId = getEntityId(user)
+  const dashboardData = useRoleDashboardData(role, userId)
   const now = new Date()
-  const greeting = now.getHours() < 12
-    ? 'Good morning'
-    : now.getHours() < 18
-      ? 'Good afternoon'
-      : 'Good evening'
   const dateLabel = new Intl.DateTimeFormat('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
     year: 'numeric',
   }).format(now).toUpperCase()
-  const portfolioNote = projectHealth.loading
-    ? 'Loading accessible project scores'
-    : projectHealth.error
-      ? 'Project health is currently unavailable'
-      : `${portfolio.scoredProjectCount} of ${portfolio.projectCount} projects scored · ${portfolio.coveragePercentage}% project coverage`
-  const taskNote = metrics.totalTasks > 0
-    ? `${metrics.completedTasks} of ${metrics.totalTasks} tasks across accessible projects`
-    : 'No task data available'
-  const bugNote = metrics.unresolvedBugs === null
-    ? 'Bug data unavailable'
-    : 'Across accessible projects'
-  const apiNote = metrics.endpointsWithChecks > 0
-    ? `Trailing 30 days · ${metrics.endpointsWithChecks} monitored endpoints`
-    : metrics.activeEndpointCount > 0
-      ? 'No checks in the last 30 days'
-      : 'No active monitored endpoints'
-  const canCreateProject = user?.role === 'Admin' || user?.role === 'Developer'
+  const canCreateProject = role === 'Admin' || role === 'Developer'
+  const ownedOrAccessibleProjects = dashboardData.projects
+  const roleHealthItems = projectHealth.items
+  const rolePortfolio = getPortfolioHealthSummary(roleHealthItems)
+  const roleBugs = getRoleScopedBugs(role, userId, dashboardData.bugs)
+  const roleTasks = dashboardData.tasks
+  const roleMonitors = dashboardData.monitors
+  const roleIncidents = dashboardData.incidents
+  const userRoleCounts = dashboardData.userSummary
+  const workspaceUserCount = Object.values(userRoleCounts).reduce((total, count) => total + count, 0)
+  const unresolvedBugs = roleBugs.filter((bug) => !['Resolved', 'Closed'].includes(bug.status))
+  const activeIncidents = roleIncidents.filter((incident) => ['Open', 'In Progress'].includes(incident.status))
+  const activeMonitors = roleMonitors.filter((endpoint) => endpoint.isActive)
+  const monitorStatus = (endpoint) => !endpoint.isActive
+    ? 'Paused'
+    : endpoint.lastSuccess === true
+      ? 'Operational'
+      : endpoint.lastSuccess === false
+        ? 'Degraded'
+        : 'No checks yet'
+  const monitorPulse = (endpoint) => !endpoint.isActive || endpoint.lastSuccess == null
+    ? 'pulse-neutral'
+    : endpoint.lastSuccess === false
+      ? 'pulse-warn'
+      : ''
+  const {
+    completedTasks,
+    taskCompletion,
+    overdueTasks,
+    taskStatusCounts,
+  } = summarizeTasks(roleTasks, now)
+  const severityCounts = ['Critical', 'High', 'Medium', 'Low'].map((severity) => ({
+    severity,
+    count: roleBugs.filter((bug) => bug.severity === severity).length,
+  }))
+  const bugStatusCounts = ['Open', 'In Progress', 'Resolved', 'Closed'].map((status) => ({
+    status,
+    count: roleBugs.filter((bug) => bug.status === status).length,
+  }))
+  const projectStatusCounts = ['Planning', 'Active', 'On hold', 'Completed', 'Archived'].map((status) => ({
+    status,
+    count: ownedOrAccessibleProjects.filter((project) => project.status === status).length,
+  }))
+  const reproScores = roleBugs
+    .map((bug) => bug.reproScore?.score)
+    .filter((score) => Number.isFinite(score))
+  const averageReproScore = reproScores.length
+    ? Math.round(reproScores.reduce((total, score) => total + score, 0) / reproScores.length)
+    : null
+  const hasDashboardError = Object.keys(dashboardData.errors).length > 0
+  const roleDescription = role === 'Admin'
+    ? 'Workspace-wide projects, incidents, bugs, and API monitoring.'
+    : role === 'Developer'
+      ? 'Your projects, tasks, bugs, health, and API monitoring.'
+      : role === 'Tester'
+        ? dashboardData.projects.length === 0 && !dashboardData.loading && !dashboardData.errors.projects
+          ? 'Review submitted bug reports and test findings.'
+          : 'Your accessible projects and reported bugs.'
+        : 'Your accessible workspace overview.'
+  const roleTitle = role === 'Admin'
+    ? 'Admin workspace overview'
+    : role === 'Developer'
+      ? 'Developer dashboard'
+      : role === 'Tester'
+        ? 'Tester quality dashboard'
+        : 'Workspace dashboard'
 
   return (
     <div className="page">
       <PageHeading
-        eyebrow={dateLabel}
-        title={`${greeting}, ${user?.name || 'there'}`}
-        description="Here’s what’s happening across your workspace today."
-        action={canCreateProject && (
-          <ActionButton onClick={() => navigate('/projects', { state: { openCreate: true } })}>
-            <Plus size={16} /> New project
-          </ActionButton>
-        )}
+        eyebrow={role === 'Admin' ? 'ADMIN CONSOLE' : role === 'Developer' ? 'DEV PULSE' : role === 'Tester' ? 'QUALITY ASSURANCE' : dateLabel}
+        title={roleTitle}
+        description={roleDescription}
+        action={<>
+          {hasDashboardError && (
+            <ActionButton secondary onClick={dashboardData.retry}>
+              <RefreshCw size={15} /> Retry data
+            </ActionButton>
+          )}
+          {role === 'Admin' && (
+            <ActionButton secondary onClick={() => navigate('/incidents')}>
+              <AlertTriangle size={15} /> Incidents
+            </ActionButton>
+          )}
+              {role === 'Admin' && (
+                <ActionButton secondary onClick={() => navigate('/users')}>
+                  <Users size={15} /> Manage users
+                </ActionButton>
+              )}
+          {role === 'Tester' && (
+            <Link className="button button-primary" to="/bugs" state={{ openCreate: true }}>
+              <Plus size={16} /> Report a bug
+            </Link>
+          )}
+          {canCreateProject && (
+            <ActionButton onClick={() => navigate('/projects', { state: { openCreate: true } })}>
+              <Plus size={16} /> New project
+            </ActionButton>
+          )}
+          {role === 'Admin' && (
+            <ActionButton secondary onClick={() => navigate('/tasks', { state: { openCreate: true } })}>
+              <Plus size={16} /> New task
+            </ActionButton>
+          )}
+          {role === 'Developer' && (
+            <ActionButton secondary onClick={() => navigate('/tasks', { state: { openCreate: true } })}>
+              <Plus size={16} /> New task
+            </ActionButton>
+          )}
+        </>}
       />
 
-      <section className="stats-grid">
-        <StatCard label="Mean project health" value={projectHealth.loading || projectHealth.error || portfolio.score === null ? '—' : <Metric value={portfolio.score} suffix="/100" />} note={portfolioNote} icon={Gauge} tone="violet" />
-        <StatCard
-          label="Tasks completed"
-          value={projectHealth.loading || projectHealth.error || metrics.taskCompletion === null
-            ? '—'
-            : <Metric value={Math.round(metrics.taskCompletion)} suffix="%" />}
-          note={dashboardMetricNote(projectHealth.loading, projectHealth.error, taskNote)}
-          icon={CheckCircle2}
-          tone="green"
-        />
-        <StatCard
-          label="Unresolved bugs"
-          value={projectHealth.loading || projectHealth.error || metrics.unresolvedBugs === null
-            ? '—'
-            : metrics.unresolvedBugs}
-          note={dashboardMetricNote(projectHealth.loading, projectHealth.error, bugNote)}
-          icon={Bug}
-          tone="orange"
-        />
-        <StatCard
-          label="API availability"
-          value={projectHealth.loading || projectHealth.error || metrics.apiAvailability === null
-            ? '—'
-            : <Metric value={metrics.apiAvailability.toFixed(1)} suffix="%" />}
-          note={dashboardMetricNote(projectHealth.loading, projectHealth.error, apiNote)}
-          icon={Activity}
-          tone="blue"
-        />
-      </section>
+      {role === 'Admin' && (
+        <section className="stats-grid">
+          <StatCard label="Workspace projects" value={dashboardData.loading || dashboardData.errors.projects ? '—' : ownedOrAccessibleProjects.length} note={dashboardData.loading ? 'Loading projects' : dashboardData.errors.projects ? dashboardData.errors.projects : 'All accessible projects'} icon={FolderKanban} tone="violet" />
+          <StatCard label="Active projects" value={dashboardData.loading || dashboardData.errors.projects ? '—' : ownedOrAccessibleProjects.filter((project) => project.status === 'Active').length} note={dashboardData.loading ? 'Loading projects' : dashboardData.errors.projects ? dashboardData.errors.projects : 'Currently marked active'} icon={CheckCircle2} tone="green" />
+          <StatCard label="Mean project health" value={projectHealth.loading || projectHealth.error || rolePortfolio.score === null ? '—' : <Metric value={rolePortfolio.score} suffix="/100" />} note={projectHealth.loading ? 'Loading project health' : projectHealth.error ? projectHealth.error : `${rolePortfolio.scoredProjectCount} of ${rolePortfolio.projectCount} scored`} icon={Gauge} tone="violet" />
+          <StatCard label="Unresolved bugs" value={dashboardData.loading || dashboardData.errors.bugs ? '—' : unresolvedBugs.length} note={dashboardData.loading ? 'Loading bug reports' : dashboardData.errors.bugs ? dashboardData.errors.bugs : 'Across workspace projects'} icon={Bug} tone="red" />
+          <StatCard label="Active incidents" value={dashboardData.loading || dashboardData.errors.incidents ? '—' : activeIncidents.length} note={dashboardData.loading ? 'Loading incidents' : dashboardData.errors.incidents ? dashboardData.errors.incidents : 'Open or in progress'} icon={AlertTriangle} tone="orange" />
+          <StatCard label="Active API monitors" value={dashboardData.loading || dashboardData.errors.monitors ? '—' : activeMonitors.length} note={dashboardData.loading ? 'Loading monitors' : dashboardData.errors.monitors ? dashboardData.errors.monitors : `${roleMonitors.length} total endpoints`} icon={Activity} tone="blue" />
+          <StatCard label="Workspace tasks" value={dashboardData.loading || dashboardData.errors.tasks ? '—' : roleTasks.length} note={dashboardData.loading ? 'Loading tasks' : dashboardData.errors.tasks ? dashboardData.errors.tasks : `${completedTasks.length} completed`} icon={ListTodo} tone="green" />
+          <StatCard label="Workspace users" value={dashboardData.loading || dashboardData.errors.users ? '—' : workspaceUserCount} note={dashboardData.loading ? 'Loading users' : dashboardData.errors.users ? dashboardData.errors.users : `${userRoleCounts.Developer || 0} developers · ${userRoleCounts.Tester || 0} testers`} icon={Users} tone="violet" />
+        </section>
+      )}
 
-      <div className="dashboard-grid">
-        <Panel title="Project health" subtitle="Current Health v1 scores for accessible projects" action={<Link className="panel-link" to="/projects">All projects <ArrowRight size={14} /></Link>}>
-          <div className="health-summary">
-            <div><strong>{projectHealth.loading || projectHealth.error || portfolio.score === null ? '—' : portfolio.score}</strong><span>/100 mean</span></div>
-          </div>
-          <p className="health-summary-note">{portfolioNote}</p>
-          <ProjectHealthList
-            items={projectHealth.items}
-            loading={projectHealth.loading}
-            error={projectHealth.error}
-            retry={projectHealth.retry}
-            emptyMessage="Projects you can access will appear here with their current scores."
-          />
-        </Panel>
-      </div>
+      {role === 'Developer' && (
+        <section className="stats-grid">
+          <StatCard label="My projects" value={dashboardData.loading || dashboardData.errors.projects ? '—' : ownedOrAccessibleProjects.length} note={dashboardData.loading ? 'Loading projects' : dashboardData.errors.projects ? dashboardData.errors.projects : 'Projects you own'} icon={FolderKanban} tone="violet" />
+          <StatCard label="Task completion" value={dashboardData.loading || dashboardData.errors.tasks ? '—' : taskCompletion === null ? '—' : <Metric value={taskCompletion} suffix="%" />} note={dashboardData.loading ? 'Loading tasks' : dashboardData.errors.tasks ? dashboardData.errors.tasks : `${completedTasks.length} of ${roleTasks.length} tasks completed`} icon={CheckCircle2} tone="green" />
+          <StatCard label="Unresolved project bugs" value={dashboardData.loading || dashboardData.errors.bugs ? '—' : unresolvedBugs.length} note={dashboardData.loading ? 'Loading bugs' : dashboardData.errors.bugs ? dashboardData.errors.bugs : 'Open or in progress'} icon={Bug} tone="orange" />
+          <StatCard label="Active API monitors" value={dashboardData.loading || dashboardData.errors.monitors ? '—' : activeMonitors.length} note={dashboardData.loading ? 'Loading monitors' : dashboardData.errors.monitors ? dashboardData.errors.monitors : 'For your projects'} icon={Activity} tone="blue" />
+          <StatCard label="Overdue tasks" value={dashboardData.loading || dashboardData.errors.tasks ? '—' : overdueTasks.length} note={dashboardData.loading ? 'Loading tasks' : dashboardData.errors.tasks ? dashboardData.errors.tasks : 'Past due and not completed'} icon={Clock3} tone="red" />
+        </section>
+      )}
+
+      {role === 'Tester' && (
+        <section className="stats-grid">
+          <StatCard label="Accessible projects" value={dashboardData.loading || dashboardData.errors.projects ? '—' : ownedOrAccessibleProjects.length} note={dashboardData.loading ? 'Loading projects' : dashboardData.errors.projects ? dashboardData.errors.projects : 'Projects returned by your account access'} icon={FolderKanban} tone="violet" />
+          <StatCard label="My bug reports" value={dashboardData.loading || dashboardData.errors.bugs ? '—' : roleBugs.length} note={dashboardData.loading ? 'Loading reports' : dashboardData.errors.bugs ? dashboardData.errors.bugs : 'Reported by you'} icon={Bug} tone="orange" />
+          <StatCard label="Open reports" value={dashboardData.loading || dashboardData.errors.bugs ? '—' : roleBugs.filter((bug) => bug.status === 'Open' || bug.status === 'In Progress').length} note={dashboardData.loading ? 'Loading reports' : dashboardData.errors.bugs ? dashboardData.errors.bugs : 'Open or in progress'} icon={AlertTriangle} tone="red" />
+          <StatCard label="Average ReproScore" value={dashboardData.loading || dashboardData.errors.bugs || averageReproScore === null ? '—' : <Metric value={averageReproScore} suffix="/100" />} note={dashboardData.loading ? 'Loading scores' : dashboardData.errors.bugs ? dashboardData.errors.bugs : averageReproScore === null ? 'No scored reports' : `Across ${reproScores.length} reports`} icon={Gauge} tone="blue" />
+        </section>
+      )}
+
+      {(role === 'Admin' || role === 'Developer' || role === 'Tester') && (
+        <div className="dashboard-grid">
+          <Panel
+            title={role === 'Admin' ? 'Workspace project health' : role === 'Developer' ? 'My project health' : 'Accessible project health'}
+            subtitle="Current Health v1 scores for the projects in this view"
+            action={<Link className="panel-link" to="/projects">All projects <ArrowRight size={14} /></Link>}
+          >
+            {projectHealth.loading ? (
+              <LoadingState label="Loading project health…" />
+            ) : projectHealth.error ? (
+              <div className="health-load-error">
+                <ErrorState message={projectHealth.error} />
+                <button className="button button-secondary" type="button" onClick={projectHealth.retry}>Retry</button>
+              </div>
+            ) : (
+              <>
+                <div className="health-summary">
+                  <div><strong>{rolePortfolio.score ?? '—'}</strong>{rolePortfolio.score === null ? null : <span>/100 mean</span>}</div>
+                </div>
+                <p className="health-summary-note">{rolePortfolio.scoredProjectCount} of {rolePortfolio.projectCount} projects scored · {rolePortfolio.coveragePercentage}% project coverage</p>
+                <ProjectHealthList
+                  items={roleHealthItems}
+                  loading={false}
+                  error=""
+                  retry={projectHealth.retry}
+                  emptyMessage={role === 'Tester' && ownedOrAccessibleProjects.length === 0
+                    ? 'No projects are currently accessible to this tester account.'
+                    : 'No projects are available in this view.'}
+                />
+              </>
+            )}
+          </Panel>
+
+          {role === 'Tester' ? (
+            <Panel title="Bug status and severity" subtitle="Breakdown for your submitted bug reports">
+              {dashboardData.loading ? <LoadingState label="Loading bug reports…" /> : dashboardData.errors.bugs ? (
+                <ErrorState message={dashboardData.errors.bugs} />
+              ) : (
+                <div className="project-overview-list">
+                  {roleBugs.length === 0 && (
+                    <p className="health-summary-note">No bug reports have been submitted from this account.</p>
+                  )}
+                  {bugStatusCounts.map(({ status, count }) => (
+                    <div className="project-overview-row" key={status}>
+                      <div className="project-overview-info">
+                        <strong>{status}</strong>
+                        <span>{count} {count === 1 ? 'report' : 'reports'}</span>
+                      </div>
+                      <Badge>{status}</Badge>
+                    </div>
+                  ))}
+                  {severityCounts.map(({ severity, count }) => (
+                    <div className="project-overview-row" key={severity}>
+                      <div className="project-overview-info">
+                        <strong>{severity}</strong>
+                        <span>{count} {count === 1 ? 'report' : 'reports'}</span>
+                      </div>
+                      <Badge tone={severity === 'Critical' ? 'red' : severity === 'High' ? 'amber' : severity === 'Low' ? 'slate' : 'blue'}>{severity}</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Panel>
+          ) : (
+            <Panel
+              title="Project summary"
+              subtitle={role === 'Admin' ? 'Workspace projects' : 'Projects you own'}
+              action={<Link className="panel-link" to="/projects">View <ArrowRight size={14} /></Link>}
+            >
+              {dashboardData.loading ? <LoadingState label="Loading projects…" /> : dashboardData.errors.projects ? (
+                <ErrorState message={dashboardData.errors.projects} />
+              ) : ownedOrAccessibleProjects.length === 0 ? (
+                <EmptyState title="No projects available" description="No projects are available in this role view." />
+              ) : (
+                <>
+                  {role === 'Admin' && (
+                    <div className="project-overview-list">
+                      {projectStatusCounts.map(({ status, count }) => (
+                        <div className="project-overview-row" key={status}>
+                          <div className="project-overview-info"><strong>{status}</strong></div>
+                          <Badge>{count}</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="project-overview-list">
+                    {ownedOrAccessibleProjects.slice(0, 5).map((project) => {
+                      const health = roleHealthItems.find((item) => sameEntityId(item.project, project))?.health
+                      return (
+                        <Link className="project-overview-row" to={`/projects/${getEntityId(project)}`} key={getEntityId(project)}>
+                          <ProjectMark project={project} />
+                          <div className="project-overview-info">
+                            <strong>{project.name}</strong>
+                            <span>{project.status || 'Status unavailable'}</span>
+                          </div>
+                          <div className="mini-health">
+                            <span className="mini-health-track"><span style={{ width: `${Number.isFinite(health?.overallScore) ? health.overallScore : 0}%` }} /></span>
+                            <b>{Number.isFinite(health?.overallScore) ? health.overallScore : '—'}</b>
+                          </div>
+                        </Link>
+                      )
+                    })}
+                  </div>
+                </>
+              )}
+            </Panel>
+          )}
+        </div>
+      )}
 
       <div className="dashboard-grid lower-grid">
-        <Panel title="Recent activity" subtitle="No activity feed is connected">
-          <EmptyState
-            title="Activity feed not connected"
-            description="Live team activity will appear here when an activity feed is available."
-          />
-        </Panel>
-        <Panel
-          title="API health"
-          subtitle="Open Monitoring for live endpoint checks"
-          action={<Link className="panel-link" to="/monitoring">View all <ArrowRight size={14} /></Link>}
-        >
-          <EmptyState
-            title="Dashboard endpoint preview not connected"
-            description="Open API Monitoring to view real endpoints and their latest checks."
-          />
-        </Panel>
+        {role === 'Tester' ? (
+          <Panel title="My bug reports" subtitle="Reports submitted to accessible projects" action={<Link className="panel-link" to="/bugs">View all <ArrowRight size={14} /></Link>}>
+            {dashboardData.loading ? <LoadingState label="Loading bug reports…" /> : dashboardData.errors.bugs ? (
+              <ErrorState message={dashboardData.errors.bugs} />
+            ) : (
+              <DataTable columns={['Report', 'Project', 'Severity', 'Status', 'ReproScore']} emptyMessage="You have not submitted any bug reports.">
+                {roleBugs.slice(0, 8).map((bug) => (
+                  <tr key={getEntityId(bug)}>
+                    <td><Link to={`/bugs/${getEntityId(bug)}`}><strong>{bug.title}</strong></Link></td>
+                    <td>{bug.project?.name || 'Unavailable'}</td>
+                    <td><Badge tone={bug.severity === 'Critical' ? 'red' : bug.severity === 'High' ? 'amber' : bug.severity === 'Low' ? 'slate' : 'blue'}>{bug.severity}</Badge></td>
+                    <td><Badge>{bug.status}</Badge></td>
+                    <td>{Number.isFinite(bug.reproScore?.score) ? `${bug.reproScore.score}/100` : '—'}</td>
+                  </tr>
+                ))}
+              </DataTable>
+            )}
+          </Panel>
+        ) : (
+          <Panel title={role === 'Admin' ? 'Workspace bugs' : 'Project bugs'} subtitle="Unresolved reports for this role view" action={<Link className="panel-link" to="/bugs">View all <ArrowRight size={14} /></Link>}>
+            {role === 'Admin' && !dashboardData.loading && !dashboardData.errors.bugs && (
+              <div className="project-overview-list">
+                {severityCounts.map(({ severity, count }) => (
+                  <div className="project-overview-row" key={severity}>
+                    <div className="project-overview-info"><strong>{severity} severity</strong></div>
+                    <Badge tone={severity === 'Critical' ? 'red' : severity === 'High' ? 'amber' : severity === 'Low' ? 'slate' : 'blue'}>{count}</Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+            {dashboardData.loading ? <LoadingState label="Loading bug reports…" /> : dashboardData.errors.bugs ? (
+              <ErrorState message={dashboardData.errors.bugs} />
+            ) : unresolvedBugs.length === 0 ? (
+              <EmptyState title="No unresolved bugs" description="There are no open or in-progress reports in this view." />
+            ) : (
+              <DataTable columns={['Report', 'Project', 'Severity', 'Status']} emptyMessage="No unresolved bug reports.">
+                {unresolvedBugs.slice(0, 8).map((bug) => (
+                  <tr key={getEntityId(bug)}>
+                    <td><Link to={`/bugs/${getEntityId(bug)}`}><strong>{bug.title}</strong></Link></td>
+                    <td>{bug.project?.name || 'Unavailable'}</td>
+                    <td><Badge tone={bug.severity === 'Critical' ? 'red' : bug.severity === 'High' ? 'amber' : bug.severity === 'Low' ? 'slate' : 'blue'}>{bug.severity}</Badge></td>
+                    <td><Badge>{bug.status}</Badge></td>
+                  </tr>
+                ))}
+              </DataTable>
+            )}
+          </Panel>
+        )}
+
+        {role === 'Admin' ? (
+          <Panel title="Workspace operations" subtitle="Active incidents and API monitor status" action={<Link className="panel-link" to="/monitoring">Monitoring <ArrowRight size={14} /></Link>}>
+            {dashboardData.loading ? <LoadingState label="Loading workspace operations…" /> : (
+              <>
+                <div className="health-summary">
+                  <div>
+                    <strong>{dashboardData.errors.incidents ? '—' : activeIncidents.length}</strong>
+                    <span> active incidents</span>
+                  </div>
+                  <Link className="panel-link" to="/incidents">View incidents <ArrowRight size={14} /></Link>
+                </div>
+                {dashboardData.errors.incidents ? (
+                  <div className="health-load-error"><ErrorState message={dashboardData.errors.incidents} /></div>
+                ) : activeIncidents.length === 0 ? (
+                  <EmptyState title="No active incidents" description="No open or in-progress incidents were returned." />
+                ) : (
+                  <div className="endpoint-preview">
+                    {activeIncidents.slice(0, 4).map((incident) => (
+                      <Link className="endpoint-preview-row" to={`/incidents/${getEntityId(incident)}`} key={getEntityId(incident)}>
+                        <span className="status-pulse pulse-warn" />
+                        <span className="endpoint-preview-name">{incident.title}</span>
+                        <Badge>{incident.status}</Badge>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                <div className="panel-heading">
+                  <div><h2>API monitors</h2><p>{dashboardData.errors.monitors ? dashboardData.errors.monitors : `${activeMonitors.length} active of ${roleMonitors.length}`}</p></div>
+                  <Link className="panel-link" to="/monitoring">View all <ArrowRight size={14} /></Link>
+                </div>
+                {dashboardData.errors.monitors ? (
+                  <div className="health-load-error"><ErrorState message={dashboardData.errors.monitors} /></div>
+                ) : roleMonitors.length === 0 ? (
+                  <EmptyState title="No monitored endpoints" description="No API endpoints were returned for this workspace." />
+                ) : (
+                  <div className="endpoint-preview">
+                    {roleMonitors.slice(0, 4).map((endpoint) => (
+                      <Link className="endpoint-preview-row" to={`/monitoring/${getEntityId(endpoint)}`} key={getEntityId(endpoint)}>
+                        <span className={`status-pulse ${monitorPulse(endpoint)}`} />
+                        <span className="endpoint-preview-name">{endpoint.name}</span>
+                        <Badge>{monitorStatus(endpoint)}</Badge>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </Panel>
+        ) : role === 'Developer' ? (
+          <Panel title="My task progress and monitoring" subtitle="Development status across your projects" action={<Link className="panel-link" to="/tasks">View tasks <ArrowRight size={14} /></Link>}>
+            {dashboardData.loading ? <LoadingState label="Loading developer work…" /> : (
+              <>
+                <div className="health-summary">
+                  <div>
+                    <strong>{dashboardData.errors.tasks ? '—' : completedTasks.length}</strong>
+                    <span> of {dashboardData.errors.tasks ? '—' : roleTasks.length} tasks completed</span>
+                  </div>
+                </div>
+                {dashboardData.errors.tasks ? (
+                  <div className="health-load-error"><ErrorState message={dashboardData.errors.tasks} /></div>
+                ) : roleTasks.length === 0 ? (
+                  <EmptyState title="No tasks yet" description="Tasks for your projects will appear here." />
+                ) : (
+                  <div className="project-overview-list">
+                    {taskStatusCounts.map(({ status, count }) => (
+                      <div className="project-overview-row" key={status}>
+                        <div className="project-overview-info"><strong>{status}</strong></div>
+                        <Badge>{count}</Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="panel-heading">
+                  <div><h2>API monitoring</h2><p>{dashboardData.errors.monitors ? dashboardData.errors.monitors : `${activeMonitors.length} active monitors on your projects`}</p></div>
+                  <Link className="panel-link" to="/monitoring">View all <ArrowRight size={14} /></Link>
+                </div>
+                {dashboardData.errors.monitors ? (
+                  <div className="health-load-error"><ErrorState message={dashboardData.errors.monitors} /></div>
+                ) : roleMonitors.length === 0 ? (
+                  <EmptyState title="No monitored endpoints" description="No API endpoints were returned for your projects." />
+                ) : (
+                  <div className="endpoint-preview">
+                    {roleMonitors.slice(0, 5).map((endpoint) => (
+                      <Link className="endpoint-preview-row" to={`/monitoring/${getEntityId(endpoint)}`} key={getEntityId(endpoint)}>
+                        <span className={`status-pulse ${monitorPulse(endpoint)}`} />
+                        <span className="endpoint-preview-name">{endpoint.name}</span>
+                        <Badge>{monitorStatus(endpoint)}</Badge>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </Panel>
+        ) : (
+          <Panel title="Testing shortcuts" subtitle="Useful actions for test coverage" action={<Link className="panel-link" to="/bugs">Bug reports <ArrowRight size={14} /></Link>}>
+            <div className="project-overview-list">
+              <Link className="project-overview-row" to="/bugs">
+                <Bug size={18} />
+                <div className="project-overview-info"><strong>Open bug reports</strong><span>Review and filter your test findings</span></div>
+              </Link>
+              <Link className="project-overview-row" to="/projects">
+                <FolderKanban size={18} />
+                <div className="project-overview-info"><strong>Accessible projects</strong><span>Browse projects available for testing</span></div>
+              </Link>
+            </div>
+          </Panel>
+        )}
       </div>
+      {role === 'Admin' && (
+        <div className="dashboard-grid">
+          <Panel title="Workspace delivery" subtitle={dashboardData.errors.tasks ? dashboardData.errors.tasks : `${roleTasks.length} tasks across all projects`}>
+            {dashboardData.loading ? <LoadingState label="Loading workspace tasks…" /> : dashboardData.errors.tasks ? (
+              <ErrorState message={dashboardData.errors.tasks} />
+            ) : roleTasks.length === 0 ? (
+              <EmptyState title="No workspace tasks" description="Tasks will appear here when they are created." />
+            ) : (
+              <div className="project-overview-list">
+                {taskStatusCounts.map(({ status, count }) => (
+                  <div className="project-overview-row" key={status}>
+                    <div className="project-overview-info"><strong>{status}</strong></div>
+                    <Badge>{count}</Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="empty-action"><Link className="button button-secondary" to="/tasks">View workspace tasks</Link></div>
+          </Panel>
+          <Panel title="Workspace people" subtitle={dashboardData.errors.users ? dashboardData.errors.users : `${workspaceUserCount} registered accounts`}>
+            {dashboardData.loading ? <LoadingState label="Loading user roles…" /> : dashboardData.errors.users ? (
+              <ErrorState message={dashboardData.errors.users} />
+            ) : (
+              <div className="project-overview-list">
+                {['Admin', 'Developer', 'Tester'].map((userRole) => (
+                  <div className="project-overview-row" key={userRole}>
+                    <div className="project-overview-info"><strong>{userRole}</strong></div>
+                    <Badge>{userRoleCounts[userRole] || 0}</Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="empty-action"><Link className="button button-secondary" to="/users">Manage users</Link></div>
+          </Panel>
+        </div>
+      )}
     </div>
   )
 }
@@ -787,11 +1224,18 @@ export function ProjectsPage() {
     <div className="page">
       <PageHeading eyebrow="DEV PULSE" title="Projects" description="Keep an eye on delivery, health, and momentum across your teams." action={canCreate && <ActionButton onClick={beginCreate}><Plus size={16} /> New project</ActionButton>} />
       {notice && <div className="project-notice" role="status">{notice}<button type="button" onClick={() => setNotice('')} aria-label="Dismiss message">×</button></div>}
-      {error && <ErrorState message={error} />}
+      {error && (
+        <div className="health-load-error">
+          <ErrorState message={error} />
+          <button className="button button-secondary" type="button" onClick={() => loadProjects()}>
+            <RefreshCw size={14} /> Retry
+          </button>
+        </div>
+      )}
       {formOpen && <ProjectForm project={editingProject} onCancel={() => { setFormOpen(false); setEditingProject(null); setFormError('') }} onSubmit={saveProject} submitting={saving} error={formError} />}
       {!loading && !error && items.length > 0 && <div className="toolbar"><span className="project-result-count">{pagination.total} {pagination.total === 1 ? 'project' : 'projects'}</span><button className="button button-secondary" type="button" onClick={() => loadProjects()}><RefreshCw size={14} /> Refresh</button></div>}
       {loading ? <LoadingState label="Loading your projects…" /> : !error && items.length === 0 ? (
-        <Panel><EmptyState title="No projects yet" description={canCreate ? 'Create a project to start organizing your team’s work.' : 'Projects you own will appear here.'} />{canCreate && <div className="empty-action"><ActionButton onClick={beginCreate}><Plus size={15} /> Create your first project</ActionButton></div>}</Panel>
+        <Panel><EmptyState title="No projects yet" description={canCreate ? 'Create a project to start organizing your team’s work.' : user?.role === 'Tester' ? 'Projects assigned to your Tester account will appear here.' : 'Projects you own will appear here.'} />{canCreate && <div className="empty-action"><ActionButton onClick={beginCreate}><Plus size={15} /> Create your first project</ActionButton></div>}</Panel>
       ) : !error && (
         <>
           <div className="project-card-grid">
@@ -803,6 +1247,16 @@ export function ProjectsPage() {
             <div className="project-card-metrics"><span><FolderKanban size={14} /> Owner: {project.owner?.name || 'Unknown'}</span></div>
             <div className="project-card-metrics"><span>Start: {project.startDate ? new Date(project.startDate).toLocaleDateString() : 'Not set'}</span><span>Target: {project.targetDate ? new Date(project.targetDate).toLocaleDateString() : 'Not set'}</span></div>
             <div className="project-card-footer"><Badge>{project.status}</Badge>{canManageProject(user, project) && <div className="project-row-actions"><button className="icon-button" type="button" aria-label={`Edit ${project.name}`} onClick={() => beginEdit(project)}><Edit3 size={15} /></button><button className="icon-button danger-icon" type="button" aria-label={`Delete ${project.name}`} disabled={deletingId === project._id} onClick={() => removeProject(project)}><Trash2 size={15} /></button></div>}</div>
+            {user?.role === 'Admin' && (
+              <div className="project-access-action">
+                <ActionButton
+                  secondary
+                  onClick={() => navigate(`/projects/${project._id}`)}
+                >
+                  <Users size={15} /> Manage project access
+                </ActionButton>
+              </div>
+            )}
           </article>
         ))}
           </div>
@@ -831,7 +1285,14 @@ export function ProjectDetailPage() {
     loading: true,
     error: '',
   })
+  const [testerAccounts, setTesterAccounts] = useState([])
+  const [selectedTesterIds, setSelectedTesterIds] = useState([])
+  const [testerReload, setTesterReload] = useState(0)
+  const [testerLoadState, setTesterLoadState] = useState({ loading: false, error: '' })
+  const [savingTesters, setSavingTesters] = useState(false)
+  const [testerNotice, setTesterNotice] = useState('')
   const navigate = useNavigate()
+  const canAssignTesters = user?.role === 'Admin'
   const error = errorState.projectId === projectId ? errorState.message : ''
   const currentProjectHealthState = projectHealthState.projectId === projectId
     && projectHealthState.requestVersion === healthRequestVersion
@@ -891,6 +1352,41 @@ export function ProjectDetailPage() {
     }
   }, [projectId, healthRequestVersion])
 
+  useEffect(() => {
+    if (!canAssignTesters || !project || String(project._id) !== String(projectId)) {
+      return undefined
+    }
+
+    let active = true
+    async function loadTesterAccounts() {
+      setTesterLoadState({ loading: true, error: '' })
+      try {
+        const firstPage = await listUsers({ page: 1, limit: 100, role: 'Tester' })
+        const accounts = [...firstPage.users]
+        for (let page = 2; page <= firstPage.pagination.pages; page += 1) {
+          const result = await listUsers({ page, limit: 100, role: 'Tester' })
+          accounts.push(...result.users)
+        }
+        if (!active) return
+        setTesterAccounts(accounts)
+        setSelectedTesterIds((project.members || []).map((member) => String(getEntityId(member))))
+        setTesterLoadState({ loading: false, error: '' })
+      } catch (requestError) {
+        if (active) {
+          setTesterLoadState({
+            loading: false,
+            error: userErrorMessage(requestError, 'load'),
+          })
+        }
+      }
+    }
+
+    loadTesterAccounts()
+    return () => {
+      active = false
+    }
+  }, [canAssignTesters, project?._id, project, projectId, testerReload])
+
   async function saveProject(payload) {
     setSaving(true)
     setFormError('')
@@ -904,6 +1400,25 @@ export function ProjectDetailPage() {
       setFormError(projectErrorMessage(requestError, 'update'))
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function saveProjectTesters() {
+    setSavingTesters(true)
+    setTesterNotice('')
+    setTesterLoadState((current) => ({ ...current, error: '' }))
+    try {
+      const updatedProject = await updateProjectTestersRequest(projectId, selectedTesterIds)
+      setProject(updatedProject)
+      setSelectedTesterIds((updatedProject.members || []).map((member) => String(getEntityId(member))))
+      setTesterNotice('Tester access updated.')
+    } catch (requestError) {
+      setTesterLoadState((current) => ({
+        ...current,
+        error: userErrorMessage(requestError, 'update'),
+      }))
+    } finally {
+      setSavingTesters(false)
     }
   }
 
@@ -941,6 +1456,48 @@ export function ProjectDetailPage() {
       <Panel title="Project details" subtitle="Project information">
         <dl className="project-detail-list"><div><dt>Start date</dt><dd>{project.startDate ? new Date(project.startDate).toLocaleDateString() : 'Not set'}</dd></div><div><dt>Target date</dt><dd>{project.targetDate ? new Date(project.targetDate).toLocaleDateString() : 'Not set'}</dd></div><div><dt>Created</dt><dd>{new Date(project.createdAt).toLocaleDateString()}</dd></div><div><dt>Last updated</dt><dd>{new Date(project.updatedAt).toLocaleDateString()}</dd></div></dl>
       </Panel>
+      {canAssignTesters && (
+        <Panel title="Manage project access" subtitle="Only selected Tester accounts can view this project and submit bug reports.">
+          {testerNotice && <div className="project-notice" role="status">{testerNotice}</div>}
+          {testerLoadState.loading ? (
+            <LoadingState label="Loading Tester accounts…" />
+          ) : testerLoadState.error ? (
+            <div className="health-load-error">
+              <ErrorState message={testerLoadState.error} />
+              <button className="button button-secondary" type="button" onClick={() => setTesterReload((version) => version + 1)}>Retry</button>
+            </div>
+          ) : testerAccounts.length === 0 ? (
+            <div className="project-form">
+              <EmptyState title="No Tester accounts" description="Provision a Tester account before assigning project access." />
+              <div className="empty-action"><Link className="button button-secondary" to="/users">Manage users</Link></div>
+            </div>
+          ) : (
+            <div className="project-form">
+              <div className="project-member-list">
+                {testerAccounts.map((tester) => (
+                  <label className="project-member-option" key={tester._id}>
+                    <input
+                      type="checkbox"
+                      checked={selectedTesterIds.includes(String(tester._id))}
+                      onChange={(event) => {
+                        setSelectedTesterIds((current) => event.target.checked
+                          ? [...current, String(tester._id)]
+                          : current.filter((id) => id !== String(tester._id)))
+                      }}
+                    />
+                    <span><strong>{tester.name}</strong><small>{tester.email}</small></span>
+                  </label>
+                ))}
+              </div>
+              <div className="project-form-actions">
+                <button className="button button-primary" type="button" onClick={saveProjectTesters} disabled={savingTesters || testerLoadState.loading}>
+                  {savingTesters ? 'Saving…' : 'Save Tester access'}
+                </button>
+              </div>
+            </div>
+          )}
+        </Panel>
+      )}
       <Panel title="Project health" subtitle="Current Health v1 score and component details">
         {currentProjectHealthState.loading ? (
           <LoadingState label="Loading project health…" />
@@ -1137,6 +1694,8 @@ function TaskForm({
 
 export function TasksPage() {
   const { user } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
   const canManageTasks = ['Admin', 'Developer'].includes(user?.role)
   const [items, setItems] = useState([])
   const [pagination, setPagination] = useState({ page: 1, limit: TASK_PAGE_SIZE, total: 0, pages: 0 })
@@ -1146,7 +1705,7 @@ export function TasksPage() {
   const [taskListError, setTaskListError] = useState('')
   const [actionError, setActionError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
-  const [formOpen, setFormOpen] = useState(false)
+  const [formOpen, setFormOpen] = useState(() => canManageTasks && location.state?.openCreate === true)
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
   const [notice, setNotice] = useState('')
@@ -1155,6 +1714,15 @@ export function TasksPage() {
   const [loadingProjects, setLoadingProjects] = useState(false)
   const [projectError, setProjectError] = useState('')
   const [projectRequestVersion, setProjectRequestVersion] = useState(0)
+
+  useEffect(() => {
+    if (location.state?.openCreate === true) {
+      navigate(`${location.pathname}${location.search}${location.hash}`, {
+        replace: true,
+        state: null,
+      })
+    }
+  }, [location.hash, location.pathname, location.search, location.state, navigate])
 
   useEffect(() => {
     let active = true
@@ -1344,7 +1912,6 @@ export function TasksPage() {
           <button className={`filter-tab ${filter === 'createdByMe' ? 'active' : ''}`} type="button" aria-pressed={filter === 'createdByMe'} onClick={() => selectFilter('createdByMe')}>Created by me</button>
           <button className={`filter-tab ${filter === 'completed' ? 'active' : ''}`} type="button" aria-pressed={filter === 'completed'} onClick={() => selectFilter('completed')}>Completed</button>
         </div>
-        <button className="button button-secondary" type="button"><Filter size={15} /> Filters</button>
       </div>
       {loading ? (
         <LoadingState label="Loading tasks…" />
@@ -1499,16 +2066,27 @@ function BugReportForm({ bug, onCancel, onSubmit, submitting, error }) {
 
 export function BugReportsPage() {
   const { user } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, pages: 0 })
   const [filters, setFilters] = useState({ status: '', severity: '' })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [formOpen, setFormOpen] = useState(false)
+  const [formOpen, setFormOpen] = useState(() => location.state?.openCreate === true)
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
+
+  useEffect(() => {
+    if (location.state?.openCreate === true) {
+      navigate(`${location.pathname}${location.search}${location.hash}`, {
+        replace: true,
+        state: null,
+      })
+    }
+  }, [location.hash, location.pathname, location.search, location.state, navigate])
 
   useEffect(() => {
     let active = true
@@ -2164,10 +2742,159 @@ export function IncidentDetailPage() {
   )
 }
 
+export function UsersPage() {
+  const [users, setUsers] = useState([])
+  const [roleCounts, setRoleCounts] = useState({})
+  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, pages: 0 })
+  const [page, setPage] = useState(1)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [formError, setFormError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [role, setRole] = useState('Developer')
+
+  useEffect(() => {
+    let active = true
+    listUsers({ page, limit: pagination.limit })
+      .then((result) => {
+        if (!active) return
+        setUsers(result.users)
+        setRoleCounts(result.roleCounts)
+        setPagination(result.pagination)
+        setLoadError('')
+      })
+      .catch((requestError) => {
+        if (active) setLoadError(userErrorMessage(requestError, 'load'))
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [page, pagination.limit, refreshKey])
+
+  async function submitUser(event) {
+    event.preventDefault()
+    if (saving) return
+
+    setSaving(true)
+    setFormError('')
+    setNotice('')
+    try {
+      await createUser({ name, email, password, role })
+      setName('')
+      setEmail('')
+      setPassword('')
+      setRole('Developer')
+      setPage(1)
+      setNotice(`${role} account created.`)
+      setLoading(true)
+      setRefreshKey((version) => version + 1)
+    } catch (requestError) {
+      setFormError(userErrorMessage(requestError, 'create'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const totalUsers = Object.values(roleCounts).reduce((total, count) => total + count, 0)
+
+  return (
+    <div className="page">
+      <PageHeading eyebrow="ADMINISTRATION" title="Workspace users" description="Review account roles and provision Developer or Tester access." />
+      <section className="stats-grid">
+        <StatCard label="Total users" value={loading || loadError ? '—' : totalUsers} note="Across all supported roles" icon={Users} tone="violet" />
+        <StatCard label="Admins" value={loading || loadError ? '—' : roleCounts.Admin || 0} note="Privileged accounts" icon={ShieldCheck} tone="red" />
+        <StatCard label="Developers" value={loading || loadError ? '—' : roleCounts.Developer || 0} note="Public registration and Admin provisioning" icon={Command} tone="blue" />
+        <StatCard label="Testers" value={loading || loadError ? '—' : roleCounts.Tester || 0} note="Provisioned by an Admin" icon={Bug} tone="green" />
+      </section>
+
+      <Panel title="Create an account" subtitle="Admin-only provisioning; this form cannot create another Admin.">
+        {notice && <div className="project-notice" role="status">{notice}</div>}
+        {formError && <ErrorState message={formError} />}
+        <form className="project-form" onSubmit={submitUser}>
+          <div className="project-form-grid">
+            <label className="project-field">Full name
+              <input value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={80} required autoComplete="name" />
+            </label>
+            <label className="project-field">Email
+              <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required autoComplete="email" />
+            </label>
+            <label className="project-field">Temporary password
+              <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} required autoComplete="new-password" />
+            </label>
+            <label className="project-field">Role
+              <select value={role} onChange={(event) => setRole(event.target.value)}>
+                <option value="Developer">Developer</option>
+                <option value="Tester">Tester</option>
+              </select>
+            </label>
+          </div>
+          <p className="field-hint">Passwords must be at least 8 characters and no more than 72 UTF-8 bytes.</p>
+          <div className="project-form-actions">
+            <button type="submit" className="button button-primary" disabled={saving}>{saving ? 'Creating…' : 'Create account'}</button>
+          </div>
+        </form>
+      </Panel>
+
+      <Panel title="Registered accounts" subtitle="Account email and role are visible to Admins only.">
+        {loadError ? (
+          <div className="health-load-error">
+            <ErrorState message={loadError} />
+            <button className="button button-secondary" type="button" onClick={() => { setLoading(true); setLoadError(''); setRefreshKey((version) => version + 1) }}>Retry</button>
+          </div>
+        ) : loading ? (
+          <LoadingState label="Loading workspace users…" />
+        ) : (
+          <>
+            <DataTable columns={['Name', 'Email', 'Role', 'Created']}>
+              {users.map((account) => (
+                <tr key={account._id}>
+                  <td><strong>{account.name}</strong></td>
+                  <td>{account.email}</td>
+                  <td><Badge>{account.role}</Badge></td>
+                  <td>{new Date(account.createdAt).toLocaleDateString()}</td>
+                </tr>
+              ))}
+            </DataTable>
+            {pagination.pages > 1 && (
+              <div className="project-pagination">
+                <button className="button button-secondary" type="button" disabled={page <= 1 || loading} onClick={() => { setLoading(true); setPage((current) => current - 1) }}>Previous</button>
+                <span>Page {page} of {pagination.pages}</span>
+                <button className="button button-secondary" type="button" disabled={page >= pagination.pages || loading} onClick={() => { setLoading(true); setPage((current) => current + 1) }}>Next</button>
+              </div>
+            )}
+          </>
+        )}
+      </Panel>
+    </div>
+  )
+}
+
 export function AnalyticsPage() {
-  const completion = [64, 72, 68, 79, 74, 88, 82, 92, 85, 98, 91, 100]
+  const { user } = useAuth()
+  const role = user?.role
+  const userId = getEntityId(user)
+  const dashboardData = useRoleDashboardData(role, userId)
   const projectHealth = useProjectHealthList()
   const portfolio = getPortfolioHealthSummary(projectHealth.items)
+  const bugs = getRoleScopedBugs(role, userId, dashboardData.bugs)
+  const tasks = role === 'Tester' ? [] : dashboardData.tasks
+  const { completedTasks, taskCompletion } = summarizeTasks(tasks)
+  const unresolvedBugs = bugs.filter((bug) => !['Resolved', 'Closed'].includes(bug.status)).length
+  const activeMonitorCount = dashboardData.monitors.filter((monitor) => monitor.isActive).length
+  const roleLabel = role === 'Admin'
+    ? 'Workspace'
+    : role === 'Developer'
+      ? 'Owned project'
+      : 'Reported bug'
   const portfolioNote = projectHealth.loading
     ? 'Loading accessible project scores'
     : projectHealth.error
@@ -2176,24 +2903,28 @@ export function AnalyticsPage() {
 
   return (
     <div className="page">
-      <PageHeading eyebrow="INSIGHTS" title="Analytics" description="Understand delivery trends and operational health across your workspace." action={<button className="button button-secondary">Last 30 days <span>⌄</span></button>} />
-      <DemoNotice>Delivery and incident metrics remain sample data; project health scores are live. No historical health snapshots are available.</DemoNotice>
-      <div className="stats-grid"><StatCard label="Mean project health" value={projectHealth.loading || projectHealth.error || portfolio.score === null ? '—' : <Metric value={portfolio.score} suffix="/100" />} note={portfolioNote} icon={Gauge} tone="violet" /><StatCard label="Task completion" value={<Metric value="85" suffix="%" />} change="12.5%" note="vs. previous period" icon={CheckCircle2} tone="green" /><StatCard label="Mean time to resolve" value={<Metric value="3.2" suffix="h" />} change="18%" note="improvement" icon={Clock3} tone="blue" trend="down" /><StatCard label="Incident-free days" value="12" note="Current streak" icon={ShieldCheck} tone="orange" /></div>
-      <div className="dashboard-grid analytics-grid">
-        <Panel title="Delivery trend" subtitle="Tasks completed per week" className="delivery-panel">
-          <div className="delivery-chart"><div className="delivery-y-labels"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div><div className="bar-chart">{completion.map((value, index) => <div className="bar-column" key={index}><div className="bar-track"><span style={{ height: `${value}%` }} /></div><small>{['W1', 'W2', 'W3', 'W4'][index % 4]}</small></div>)}</div></div>
-          <div className="chart-total"><span><i className="legend-health" />Completed tasks</span><strong>128 <small>+12.5% vs. last period</small></strong></div>
-        </Panel>
-        <Panel title="Health by project" subtitle="Current scores, coverage, and component breakdown">
-          <ProjectHealthList
-            items={projectHealth.items}
-            loading={projectHealth.loading}
-            error={projectHealth.error}
-            retry={projectHealth.retry}
-            emptyMessage="Projects you can access will appear here with their current scores."
-          />
-        </Panel>
-      </div>
+      <PageHeading eyebrow="INSIGHTS" title={`${roleLabel} analytics`} description="Current API-backed project health and workflow summaries. Historical trends are not available." />
+      {(Object.keys(dashboardData.errors).length > 0) && (
+        <div className="health-load-error">
+          <ErrorState message="Some analytics could not be loaded." />
+          <button className="button button-secondary" type="button" onClick={dashboardData.retry}>Retry data</button>
+        </div>
+      )}
+      <section className="stats-grid">
+        <StatCard label="Mean project health" value={projectHealth.loading || projectHealth.error || portfolio.score === null ? '—' : <Metric value={portfolio.score} suffix="/100" />} note={portfolioNote} icon={Gauge} tone="violet" />
+        {role !== 'Tester' && <StatCard label="Task completion" value={dashboardData.loading || dashboardData.errors.tasks || taskCompletion === null ? '—' : <Metric value={taskCompletion} suffix="%" />} note={dashboardData.loading ? 'Loading tasks' : dashboardData.errors.tasks ? dashboardData.errors.tasks : `${completedTasks} of ${tasks.length} tasks completed`} icon={CheckCircle2} tone="green" />}
+        <StatCard label="Unresolved bugs" value={dashboardData.loading || dashboardData.errors.bugs ? '—' : unresolvedBugs} note={dashboardData.loading ? 'Loading bug reports' : dashboardData.errors.bugs ? dashboardData.errors.bugs : role === 'Tester' ? 'Your open reports' : `${roleLabel} scope`} icon={Bug} tone="orange" />
+        {role !== 'Tester' && <StatCard label="Active API monitors" value={dashboardData.loading || dashboardData.errors.monitors ? '—' : activeMonitorCount} note={dashboardData.loading ? 'Loading monitors' : dashboardData.errors.monitors ? dashboardData.errors.monitors : `${dashboardData.monitors.length} total endpoints`} icon={Activity} tone="blue" />}
+      </section>
+      <Panel title="Project health" subtitle="Live Health v1 scores and component coverage">
+        <ProjectHealthList
+          items={projectHealth.items}
+          loading={projectHealth.loading}
+          error={projectHealth.error}
+          retry={projectHealth.retry}
+          emptyMessage="Projects you can access will appear here with their current scores."
+        />
+      </Panel>
     </div>
   )
 }
@@ -2255,7 +2986,7 @@ export function LoginPage() {
 
             <div className="password-label">
               <label htmlFor="password">Password</label>
-              <a href="#forgot">Forgot password?</a>
+              <span className="password-reset-note">Ask your workspace Admin to reset your access.</span>
             </div>
             <input
               id="password"
@@ -2288,10 +3019,6 @@ export function LoginPage() {
             </button>
           </form>
 
-          <div className="login-divider"><span>OR</span></div>
-          <button className="button button-secondary login-sso" type="button" disabled>
-            Continue with SSO
-          </button>
           <p className="login-footnote">Sign in securely to your DevNexus workspace.</p>
           <p className="auth-switch">New to DevNexus? <Link to="/register">Create an account</Link></p>
         </div>
@@ -2304,7 +3031,6 @@ export function LoginPage() {
 
       <div className="login-footer">
         <span>© 2025 DevNexus</span>
-        <span><a href="#privacy">Privacy</a><a href="#terms">Terms</a><a href="#support">Support</a></span>
       </div>
     </div>
   )
@@ -2460,7 +3186,6 @@ export function RegistrationPage() {
 
       <div className="login-footer">
         <span>© 2025 DevNexus</span>
-        <span><a href="#privacy">Privacy</a><a href="#terms">Terms</a><a href="#support">Support</a></span>
       </div>
     </div>
   )

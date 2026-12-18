@@ -2,13 +2,16 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
-const rateLimit = require("express-rate-limit");
 const authRoutes = require("./routes/authRoutes");
 const projectRoutes = require("./routes/projectRoutes");
 const bugRoutes = require("./routes/bugRoutes");
 const monitorRoutes = require("./routes/monitorRoutes");
 const incidentRoutes = require("./routes/incidentRoutes");
 const taskRoutes = require("./routes/taskRoutes");
+const {
+  apiFailureRateLimit,
+  healthRateLimit,
+} = require("./middleware/apiRateLimits");
 
 const app = express();
 
@@ -71,16 +74,9 @@ if (process.env.NODE_ENV === "development") {
   app.use(morgan("dev"));
 }
 
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 100,
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+app.use("/api", apiFailureRateLimit);
 
-app.use("/api", limiter);
-
-app.get("/api/health", (req, res) => {
+app.get("/api/health", healthRateLimit, (req, res) => {
   res.status(200).json({
     success: true,
     message: "DevNexus API is running",

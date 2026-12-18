@@ -141,6 +141,28 @@ function validateProjectId(req, res, next) {
   return next();
 }
 
+function validateProjectTesters(req, res, next) {
+  const body = req.body;
+  const testerIds = body?.testerIds;
+
+  if (
+    !isObject(body) ||
+    Object.keys(body).length !== 1 ||
+    !Array.isArray(testerIds) ||
+    testerIds.length > 100 ||
+    testerIds.some((id) => typeof id !== "string" || !OBJECT_ID_PATTERN.test(id)) ||
+    new Set(testerIds).size !== testerIds.length
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Provide up to 100 unique valid Tester IDs.",
+    });
+  }
+
+  req.validatedTesterIds = testerIds;
+  return next();
+}
+
 function validatePagination(req, res, next) {
   const page = req.query.page === undefined ? 1 : Number(req.query.page);
   const limit = req.query.limit === undefined ? 10 : Number(req.query.limit);
@@ -166,4 +188,5 @@ module.exports = {
   validatePagination,
   validateProjectBody,
   validateProjectId,
+  validateProjectTesters,
 };

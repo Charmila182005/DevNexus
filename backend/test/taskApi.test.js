@@ -124,15 +124,14 @@ test("rejects invalid task fields, status payloads, and list filters", () => {
   assert.equal(invalidFilters.res.statusCode, 400);
 });
 
-test("Admin sees all projects; Developer and Tester are scoped to their ownership", () => {
+test("Admin sees all projects; Developers see owned projects and Testers see assigned projects", () => {
   const userId = "64b000000000000000000002";
+  const testerFilter = { $or: [{ owner: userId }, { members: userId }] };
   assert.deepEqual(projectAccessFilter({ role: "Admin", _id: userId }), {});
   assert.deepEqual(projectAccessFilter({ role: "Developer", _id: userId }), {
     owner: userId,
   });
-  assert.deepEqual(projectAccessFilter({ role: "Tester", _id: userId }), {
-    owner: userId,
-  });
+  assert.deepEqual(projectAccessFilter({ role: "Tester", _id: userId }), testerFilter);
 });
 
 test("Admin and Developer are writable roles; Tester is read-only", () => {
@@ -257,7 +256,7 @@ test("status updates query only tasks in projects the current user owns", async 
   assert.equal(res.statusCode, 404);
 });
 
-test("visible project lookup applies the same project ownership filter", async (t) => {
+test("visible project lookup applies Tester project membership filters", async (t) => {
   const originalFind = Project.find;
   const userId = "64b000000000000000000002";
   let queryFilter;
@@ -280,6 +279,8 @@ test("visible project lookup applies the same project ownership filter", async (
     role: "Tester",
     _id: userId,
   });
-  assert.deepEqual(queryFilter, { owner: userId });
+  assert.deepEqual(queryFilter, {
+    $or: [{ owner: userId }, { members: userId }],
+  });
   assert.deepEqual(projectIds, ["64b000000000000000000001"]);
 });

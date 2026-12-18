@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { getAuthConfig } = require("../config/auth");
 const User = require("../models/User");
+const USER_ROLES = ["Admin", "Developer", "Tester"];
 
 function publicUser(user) {
   return {
@@ -63,6 +64,73 @@ async function register(req, res, next) {
   }
 }
 
+async function provisionUser(req, res, next) {
+  try {
+    const user = new User(req.validatedProvisioning);
+    await user.save();
+
+    return res.status(201).json({
+      success: true,
+      message: "Account provisioned successfully.",
+      data: { user: publicUser(user) },
+    });
+  } catch (error) {
+    if (error && error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "An account with this email already exists.",
+      });
+    }
+
+    if (error && error.name === "ValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide valid account details.",
+      });
+    }
+
+    return next(error);
+  }
+}
+
+async function listUsers(req, res, next) {
+  try {
+    const { page, limit, role } = req.userListQuery;
+    const filter = role ? { role } : {};
+    const [users, total, roleCounts] = await Promise.all([
+      User.find(filter)
+        .select("name email role createdAt")
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      User.countDocuments(filter),
+      Promise.all(
+        USER_ROLES.map(async (userRole) => [
+          userRole,
+          await User.countDocuments({ role: userRole }),
+        ])
+      ),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        users,
+        roleCounts: Object.fromEntries(roleCounts),
+        pagination: {
+          page,
+          limit,
+          total,
+          pages: Math.ceil(total / limit),
+        },
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function login(req, res, next) {
   try {
     const { email, password } = req.validatedBody;
@@ -105,4 +173,4 @@ function getCurrentUser(req, res) {
   });
 }
 
-module.exports = { getCurrentUser, login, register };
+module.exports = { getCurrentUser, listUsers, login, provisionUser, register };
