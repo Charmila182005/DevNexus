@@ -19,4 +19,6 @@ npm-debug.log*
 Thumbs.db
 
 # Editor
-.vscode/ 
+.vscode/
+# Local AI tool workspace
+.code0/
