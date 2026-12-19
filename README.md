@@ -1,143 +1,78 @@
 # DevNexus — MERN Project Workspace
 
-**An integrated workspace for project management, bug reporting, API monitoring, and project health intelligence.**
+An integrated software development workspace for project management, bug reporting, API monitoring, incident tracking, and project health intelligence.
 
-DevNexus is a full-stack MERN application designed to bring important software project workflows into one place. It combines project and task management, structured bug reporting, HTTP endpoint monitoring, incident tracking, and project health insights.
+## 1. Project Overview
 
-Instead of treating project progress, software defects, and service availability as completely separate activities, DevNexus connects them through a shared project workspace. Users can manage projects, track tasks, report bugs with useful reproduction information, monitor configured endpoints, and review project health based on available operational data.
+DevNexus is a full-stack MERN application designed to bring important software development workflows into one centralized platform.
 
-The application supports three roles: **Admin, Developer, and Tester**. Each role has different permissions, and project access is enforced through the backend APIs.
+Software development teams often manage project progress, tasks, bug reports, and API availability through separate tools. This can make it difficult to understand the overall condition of a project and coordinate activities between team members.
 
----
+DevNexus addresses this problem by connecting these workflows through a shared project workspace.
 
-## Table of contents
+The application supports three roles:
 
-1. [Project overview](#1-project-overview)
-2. [Problem statement](#2-problem-statement)
-3. [Proposed solution](#3-proposed-solution)
-4. [Project objectives](#4-project-objectives)
-5. [User roles and permissions](#5-user-roles-and-permissions)
-6. [Modules and features](#6-modules-and-features)
-7. [How the modules work together](#7-how-the-modules-work-together)
-8. [Technology stack](#8-technology-stack)
-9. [System architecture](#9-system-architecture)
-10. [Application workflows](#10-application-workflows)
-11. [Project health calculation](#11-project-health-calculation)
-12. [ReproScore calculation concept](#12-reproscore-calculation-concept)
-13. [Backend API reference](#13-backend-api-reference)
-14. [Security and validation](#14-security-and-validation)
-15. [Database and persistence](#15-database-and-persistence)
-16. [Project structure](#16-project-structure)
-17. [Installation and setup](#17-installation-and-setup)
-18. [Running the application](#18-running-the-application)
-19. [Testing and verification](#19-testing-and-verification)
-20. [Screenshots](#20-screenshots)
-21. [AI-assisted development](#21-ai-assisted-development)
-22. [Known limitations and future improvements](#22-known-limitations-and-future-improvements)
+- **Admin** – manages users, projects, access, and workspace-level information.
+- **Developer** – works with projects, manages tasks, reviews bugs, and monitors APIs.
+- **Tester** – accesses assigned projects, submits bug reports, and reviews testing information.
 
----
-
-## 1. Project overview
-
-Software development involves several connected activities:
-
-- Creating and organizing projects.
-- Breaking work into manageable tasks.
-- Reporting and resolving software defects.
-- Checking whether important services and APIs are available.
-- Understanding the current condition of a project.
-
-DevNexus brings these activities into one application.
-
-The system has four main functional modules:
+The application includes four main functional modules:
 
 | Module | Purpose |
-| --- | --- |
-| **DevPulse** | Project and task management |
-| **ReproFlow** | Structured bug reporting and report completeness scoring |
-| **APIWatch** | HTTP endpoint monitoring and incident tracking |
-| **Project Intelligence** | Project health calculation and dashboards |
+|---|---|
+| DevPulse | Project and task management |
+| ReproFlow | Structured bug reporting and report completeness scoring |
+| APIWatch | HTTP endpoint monitoring and incident tracking |
+| Project Intelligence | Project health calculation and dashboards |
 
-The application is built using MongoDB, Express.js, React.js, and Node.js.
-
-It includes authentication, role-based access control, persistent database operations, request validation, error handling, automated backend and frontend tests, and a responsive frontend.
-
-### Live deployment
+## 2. Live Deployment
 
 DevNexus is deployed and accessible online.
 
-- **Frontend application:** https://devnexus-frontend.onrender.com
+- **Frontend Application:** https://devnexus-frontend.onrender.com
 - **Backend API:** https://devnexus-api-ibr6.onrender.com
-- **Backend health check:** https://devnexus-api-ibr6.onrender.com/api/health
-- **Source code:** https://github.com/Charmila182005/DevNexus
+- **Backend Health Check:** https://devnexus-api-ibr6.onrender.com/api/health
+- **Source Code:** https://github.com/Charmila182005/DevNexus
 
 The frontend is hosted on Render as a Static Site, while the Express.js backend runs as a Render Web Service. MongoDB Atlas is used for cloud database persistence.
 
 **Deployment note:** The backend uses Render's free instance, which may spin down after inactivity. The first request after an idle period may take longer to respond.
 
-## 2. Problem statement
+## 3. Problem Statement
 
-During software development, project information is often distributed across different tools and workflows.
-
-For example:
+During software development, several activities need to be coordinated:
 
 - Project managers need to understand project progress.
 - Developers need to know which tasks are pending or completed.
-- Testers need a structured way to report bugs.
-- Development teams need sufficient information to understand and investigate reported defects.
-- Teams need to know whether important API endpoints are responding.
-- Project stakeholders need an overview of the project's current condition.
+- Testers need a structured way to report software defects.
+- Development teams need enough information to investigate reported issues.
+- Teams need visibility into whether important API endpoints are responding.
+- Stakeholders need an overview of the project's current condition.
 
 When these activities are managed independently, it becomes harder to get a consolidated view of project progress and operational issues.
 
-A task may be completed while unresolved bugs remain. An application may have an active project but an unavailable API endpoint. A bug report may be submitted without sufficient reproduction information.
+DevNexus brings these workflows together through a shared project-based system.
 
-DevNexus addresses this problem by bringing these workflows together through a shared project-based system.
+## 4. Proposed Solution and Objectives
 
-## 3. Proposed solution
+DevNexus provides a centralized workspace with role-based access and connected project information.
 
-DevNexus provides a centralized project workspace with role-based access and connected project information.
+Its main objectives are:
 
-The solution works through four functional areas:
+1. Build a functional full-stack MERN application.
+2. Implement authentication and role-based authorization.
+3. Provide project and task management workflows.
+4. Support structured bug reporting and completeness evaluation.
+5. Monitor configured HTTP(S) endpoints.
+6. Maintain incident information based on monitoring results.
+7. Calculate project health from available project data.
+8. Provide role-specific dashboards.
+9. Persist application data using MongoDB.
+10. Validate API inputs and handle errors.
+11. Test important backend and frontend functionality.
+12. Maintain readable, modular, and documented code.
 
-**1. Project and task management**
-
-Users with appropriate permissions can create and manage projects, organize tasks, and track task completion.
-
-**2. Structured bug reporting**
-
-Testers and other authenticated users can submit bug reports for projects they can access. The application evaluates report completeness and identifies missing information through ReproScore.
-
-**3. API and service monitoring**
-
-Developers and Admins can register HTTP(S) endpoints, run manual checks, review monitoring history, and inspect incidents associated with failed checks.
-
-**4. Project health intelligence**
-
-The application combines available task, bug, and API monitoring information into a project health score. Dashboards display the current project information according to the signed-in user's permissions.
-
-The objective is not simply to display information from different modules, but to provide a consolidated view of project progress and operational health.
-
-## 4. Project objectives
-
-The main objectives of DevNexus are:
-
-- Build a functional full-stack MERN application.
-- Implement secure authentication and role-based authorization.
-- Provide project and task management workflows.
-- Support structured bug reporting and completeness evaluation.
-- Monitor configured HTTP(S) endpoints.
-- Maintain incident state based on monitoring results.
-- Calculate project health from available project data.
-- Provide role-specific dashboards.
-- Persist application data using MongoDB.
-- Validate API inputs and handle errors.
-- Test important backend and frontend functionality.
-- Maintain readable, modular, and documented code.
-
-## 5. User roles and permissions
-
-DevNexus supports three roles.
+## 5. User Roles and Permissions
 
 ### Admin
 
@@ -167,11 +102,10 @@ Responsibilities and permissions:
 - Create and update tasks.
 - View project health information.
 - Create and manage API monitors for accessible projects.
-- Review bug reports.
-- Update bug reports.
+- Review and update bug reports.
 - Manage accessible incidents.
 
-Developers cannot access unrelated users' private projects simply by changing frontend URLs or request parameters. Backend authorization and project ownership checks are applied.
+Backend authorization and project ownership checks prevent Developers from accessing unrelated private projects simply by changing frontend URLs or request parameters.
 
 ### Tester
 
@@ -187,10 +121,10 @@ Responsibilities and permissions:
 
 Testers cannot create or manage tasks, projects, API monitors, or incidents.
 
-### Permission summary
+### Permission Summary
 
 | Feature | Admin | Developer | Tester |
-| --- | --- | --- | --- |
+|---|---|---|---|
 | View all projects | Yes | No | No |
 | View owned projects | Yes | Yes | Yes |
 | View assigned projects | Yes | No | Yes |
@@ -204,11 +138,9 @@ Testers cannot create or manage tasks, projects, API monitors, or incidents.
 | Create user accounts | Yes | No | No |
 | Assign Testers to projects | Yes | No | No |
 
-Project access and permissions are checked by the backend, not only by hiding frontend navigation items.
+Project access and permissions are enforced by backend APIs, not only by hiding frontend navigation items.
 
----
-
-## 6. Modules and features
+## 6. Modules and Features
 
 ### 6.1 DevPulse — Project and Task Management
 
@@ -217,8 +149,7 @@ DevPulse manages project information and task progress.
 **Project management**
 
 - Create projects.
-- View project lists.
-- View project details.
+- View project lists and details.
 - Update project information.
 - Delete projects.
 - Apply project ownership and access restrictions.
@@ -234,7 +165,7 @@ Admins can see all projects. Developers can see projects they own. Testers can s
 - Track task completion.
 - Display task information in the project workspace.
 
-The application supports task status tracking, including the `Completed` status used by the health calculation.
+The application supports task status tracking, including the Completed status used by the project health calculation.
 
 **Current implementation detail:** The Task API does not include a task-assignee field. The interface displays the task creator rather than a task assignee.
 
@@ -244,12 +175,11 @@ ReproFlow provides a structured way to capture software defects.
 
 A useful bug report should give developers enough information to understand what happened and investigate the problem.
 
-The application supports:
+Features include:
 
 - Bug-report submission.
 - Project-based bug reporting.
-- Bug-report listing.
-- Bug-report detail views.
+- Bug-report listing and detail views.
 - Severity information.
 - Status tracking.
 - ReproScore calculation.
@@ -297,8 +227,6 @@ The application records monitoring outcomes and provides access to:
 - Response time.
 - Operational status.
 
-For example, a successful Google Connectivity Check returned HTTP 204 during manual verification.
-
 **Scheduled monitoring**
 
 Scheduled checks are handled through `node-cron`.
@@ -334,21 +262,19 @@ Project Intelligence calculates a current health score using available informati
 
 The three components are:
 
-1. Task completion.
-2. Unresolved bugs.
-3. API availability.
+- Task completion.
+- Unresolved bugs.
+- API availability.
 
 The dashboard uses these values to provide a consolidated view of the current project condition.
 
 The score is calculated from current database records. Historical health snapshots and long-term health trends are not implemented.
 
----
-
-## 7. How the modules work together
+## 7. How the Modules Work Together
 
 The main strength of DevNexus is that the modules operate around shared project information.
 
-The following example illustrates the workflow:
+Example workflow:
 
 1. A Developer creates a project.
 2. The Developer creates tasks for that project.
@@ -359,20 +285,18 @@ The following example illustrates the workflow:
 7. APIWatch performs manual or scheduled checks and records the outcomes.
 8. Project Intelligence uses available task, bug, and API information to calculate current project health.
 
-This creates a connected workflow:
+The connected workflow is:
 
 **Project → Tasks → Bug Reports → API Monitoring → Project Health**
 
 The project health score is a summary of available data, not a replacement for detailed task, bug, or monitoring information.
 
----
-
-## 8. Technology stack
+## 8. Technology Stack
 
 ### Frontend
 
 | Technology | Purpose |
-| --- | --- |
+|---|---|
 | React.js | Component-based user interface |
 | Vite | Frontend development and build tooling |
 | JavaScript | Application logic |
@@ -382,7 +306,7 @@ The project health score is a summary of available data, not a replacement for d
 ### Backend
 
 | Technology | Purpose |
-| --- | --- |
+|---|---|
 | Node.js | JavaScript runtime |
 | Express.js | REST API framework |
 | Mongoose | MongoDB object modeling |
@@ -395,12 +319,12 @@ The project health score is a summary of available data, not a replacement for d
 ### Database
 
 | Technology | Purpose |
-| --- | --- |
+|---|---|
 | MongoDB | Persistent application data |
 | MongoDB Atlas | Managed MongoDB deployment |
-| Mongoose | Database models and database operations |
+| Mongoose | Database models and operations |
 
-### Development and quality tools
+### Development and Quality Tools
 
 - Visual Studio Code.
 - Git and GitHub.
@@ -409,48 +333,13 @@ The project health score is a summary of available data, not a replacement for d
 - npm.
 - Node.js built-in test runner.
 
----
-
-## 9. System architecture
+## 9. System Architecture
 
 DevNexus follows a client-server architecture.
 
 The React frontend communicates with an Express REST API. The backend handles authentication, authorization, request validation, business logic, and database operations.
 
 MongoDB stores persistent application information.
-
-### Architecture diagram
-
-```mermaid
-flowchart TD
-    User["Admin / Developer / Tester"]
-    Frontend["React + Vite Frontend"]
-    APIClient["Axios API Client"]
-    API["Express REST API"]
-    Auth["JWT Authentication"]
-    RBAC["Role and Project Access Checks"]
-    Validation["Request Validation"]
-    Controllers["Controllers"]
-    Services["Business Logic and Services"]
-    Database[("MongoDB")]
-    Scheduler["node-cron Scheduler"]
-    Monitor["APIWatch Monitoring Service"]
-    Targets["Configured HTTP(S) Endpoints"]
-
-    User --> Frontend
-    Frontend --> APIClient
-    APIClient --> API
-    API --> Auth
-    Auth --> RBAC
-    RBAC --> Validation
-    Validation --> Controllers
-    Controllers --> Services
-    Services <--> Database
-    Scheduler --> Monitor
-    Monitor --> Database
-    Monitor --> Targets
-    Targets --> Monitor
-```
 
 ### Frontend responsibilities
 
@@ -491,25 +380,23 @@ Mongoose is used for database models and database operations.
 
 ### Monitoring responsibilities
 
-The APIWatch service performs validated outbound HTTP(S) requests, processes the monitoring results, and maintains monitoring and incident records.
+The APIWatch service performs validated outbound HTTP(S) requests, processes monitoring results, and maintains monitoring and incident records.
 
----
+## 10. Application Workflows
 
-## 10. Application workflows
-
-### 10.1 Authentication workflow
+### 10.1 Authentication Workflow
 
 1. A user registers or receives an account from an Admin.
 2. The user submits login credentials.
 3. The backend validates the credentials.
 4. Passwords are checked using password hashing.
 5. The backend issues a JWT for successful authentication.
-6. The frontend uses the authenticated session information for protected application workflows.
+6. The frontend uses authenticated session information for protected application workflows.
 7. Protected backend routes verify the JWT before processing requests.
 
 Public registration creates Developer accounts only. It cannot be used to assign Admin or Tester roles.
 
-### 10.2 Admin account and user management workflow
+### 10.2 Admin Account and User Management
 
 The first Admin is created using the backend bootstrap CLI.
 
@@ -523,7 +410,7 @@ After the first Admin exists:
 
 The backend restricts account provisioning and project Tester assignment to Admin users.
 
-### 10.3 Developer workflow
+### 10.3 Developer Workflow
 
 1. The Developer signs in.
 2. The Developer views owned projects.
@@ -533,7 +420,7 @@ The backend restricts account provisioning and project Tester assignment to Admi
 6. The Developer can register and monitor endpoints.
 7. The Developer reviews project health and operational information.
 
-### 10.4 Tester workflow
+### 10.4 Tester Workflow
 
 1. The Tester signs in.
 2. The Tester views owned or Admin-assigned projects.
@@ -543,7 +430,7 @@ The backend restricts account provisioning and project Tester assignment to Admi
 
 Testers do not receive task-management or monitoring-management permissions.
 
-### 10.5 API monitoring workflow
+### 10.5 API Monitoring Workflow
 
 1. An Admin or Developer registers an HTTP(S) endpoint for an accessible project.
 2. The backend validates the endpoint configuration.
@@ -555,56 +442,42 @@ Testers do not receive task-management or monitoring-management permissions.
 8. Failed checks create or update an active incident.
 9. A successful check recovers an active incident.
 
----
+## 11. Project Health Calculation
 
-## 11. Project health calculation
-
-Project Intelligence uses **Health v1**, a weighted scoring model.
-
-The score uses three components:
+Project Intelligence uses Health v1, a weighted scoring model.
 
 | Component | Weight | Calculation |
-| --- | ---: | --- |
+|---|---:|---|
 | Tasks | 40% | Completed tasks / total tasks × 100 |
 | Bugs | 35% | 100 minus unresolved bug penalties, with a minimum of 0 |
 | API availability | 25% | Successful-check percentage averaged across measured active endpoints |
 
-### 11.1 Task score
+### 11.1 Task Score
 
-The task score is calculated as:
-
-```text
 Task Score = (Completed Tasks / Total Tasks) × 100
-```
 
-Only tasks with the `Completed` status count as completed.
+Only tasks with the Completed status count as completed.
 
 If a project has no tasks, the task component is unavailable.
 
-### 11.2 Bug score
+### 11.2 Bug Score
 
-Unresolved bugs are reports with `Open` or `In Progress` status.
-
-The following penalties are applied:
+Unresolved bugs are reports with Open or In Progress status.
 
 | Severity | Penalty |
-| --- | ---: |
+|---|---:|
 | Critical | 25 |
 | High | 10 |
 | Medium | 4 |
 | Low | 1 |
 
-The calculation is:
-
-```text
 Bug Score = max(0, 100 - Total Unresolved Bug Penalties)
-```
 
 Resolved and Closed reports are excluded.
 
 A project with no bug records receives a bug score of 100.
 
-### 11.3 API availability score
+### 11.3 API Availability Score
 
 API availability is calculated using successful monitoring checks for active endpoints.
 
@@ -619,38 +492,31 @@ If there are no active monitors or no qualifying checks, the API availability co
 
 Active endpoints without checks are excluded from the endpoint average and reflected in endpoint counts.
 
-### 11.4 Overall health score
+### 11.4 Overall Health Score
 
 The overall score is a weighted mean of the available components.
 
-```text
 Overall Score =
-Sum(Component Score × Component Weight)
------------------------------------------
-Sum(Available Component Weights)
-```
+
+Sum(Component Score × Component Weight) / Sum(Available Component Weights)
 
 The result is rounded to the nearest integer.
 
-### 11.5 Coverage and health status
+### 11.5 Coverage and Health Status
 
 The available component weights determine coverage.
 
-- If coverage is below 60%, the status is `insufficient_data` and `overallScore` is `null`.
+- If coverage is below 60%, the status is `insufficient_data` and `overallScore` is null.
 - If coverage is 60% or higher but some components are unavailable, the status is `partial`.
 - If all components are available, the status is `complete`.
 
 The API also returns formula version information, component sample counts, and relevant record counts.
 
-**Important:** Health v1 is a current-state calculation. It does not store historical health snapshots or calculate long-term trends.
+Important: Health v1 is a current-state calculation. It does not store historical health snapshots or calculate long-term trends.
 
-The detailed implementation documentation is available at:
+The detailed implementation documentation is available in `backend/docs/project-health-scoring.md`.
 
-[Project Health Scoring Documentation](backend/docs/project-health-scoring.md)
-
----
-
-## 12. ReproScore calculation concept
+## 12. ReproScore Calculation Concept
 
 ReproScore is used by ReproFlow to evaluate bug-report completeness.
 
@@ -666,30 +532,24 @@ The application returns:
 
 The score is intended to encourage better bug-report submissions.
 
-**ReproScore is not an automated bug reproduction engine.** It does not execute test cases or independently verify the reported defect.
+ReproScore is not an automated bug reproduction engine. It does not execute test cases or independently verify the reported defect.
 
----
-
-## 13. Backend API reference
+## 13. Backend API Reference
 
 All API endpoints are under:
 
-```text
-/api
-```
+`/api`
 
 API responses use JSON.
 
 Except for the public health endpoint and public authentication registration/login routes, requests require a valid JWT:
 
-```http
-Authorization: Bearer <JWT>
-```
+`Authorization: Bearer <JWT>`
 
-### 13.1 Health and authentication
+### 13.1 Health and Authentication
 
 | Method | Endpoint | Access |
-| --- | --- | --- |
+|---|---|---|
 | GET | `/api/health` | Public |
 | POST | `/api/auth/register` | Public; creates Developer accounts only |
 | POST | `/api/auth/login` | Public |
@@ -702,7 +562,7 @@ The user-list endpoint returns user information and workspace role counts. It do
 ### 13.2 Projects
 
 | Method | Endpoint | Access |
-| --- | --- | --- |
+|---|---|---|
 | GET | `/api/projects` | Authenticated; results scoped by role |
 | POST | `/api/projects` | Admin or Developer |
 | GET | `/api/projects/health` | Authenticated |
@@ -715,26 +575,26 @@ The user-list endpoint returns user information and workspace role counts. It do
 ### 13.3 Tasks
 
 | Method | Endpoint | Access |
-| --- | --- | --- |
+|---|---|---|
 | GET | `/api/tasks` | Authenticated |
 | POST | `/api/tasks` | Admin or Developer |
 | PATCH | `/api/tasks/:taskId/status` | Admin or Developer |
 
 Task results are scoped to accessible projects.
 
-### 13.4 Bug reports
+### 13.4 Bug Reports
 
 | Method | Endpoint | Access |
-| --- | --- | --- |
+|---|---|---|
 | GET | `/api/bugs` | Authenticated |
 | POST | `/api/bugs` | Any authenticated role with project access |
 | GET | `/api/bugs/:bugId` | Authenticated |
 | PATCH | `/api/bugs/:bugId` | Admin or Developer |
 
-### 13.5 API monitors
+### 13.5 API Monitors
 
 | Method | Endpoint | Access |
-| --- | --- | --- |
+|---|---|---|
 | GET | `/api/monitors` | Authenticated |
 | POST | `/api/monitors` | Admin or Developer |
 | GET | `/api/monitors/:monitorId` | Authenticated |
@@ -748,7 +608,7 @@ Task results are scoped to accessible projects.
 ### 13.6 Incidents
 
 | Method | Endpoint | Access |
-| --- | --- | --- |
+|---|---|---|
 | GET | `/api/incidents` | Authenticated |
 | GET | `/api/incidents/:incidentId` | Authenticated |
 | PUT | `/api/incidents/:incidentId` | Admin or Developer |
@@ -757,11 +617,9 @@ Task results are scoped to accessible projects.
 
 Resource access checks apply to individual project, monitor, and incident operations. Admins have workspace-level access; other roles are restricted to their accessible resources.
 
----
+## 14. Security and Validation
 
-## 14. Security and validation
-
-Security is an important part of DevNexus because the application includes authentication, user management, project ownership, and outbound HTTP monitoring.
+Security is important because DevNexus includes authentication, user management, project ownership, and outbound HTTP monitoring.
 
 ### Authentication
 
@@ -779,15 +637,13 @@ Security is an important part of DevNexus because the application includes authe
 - Authenticated Admin-only user provisioning.
 - Authenticated Admin-only Tester assignment.
 
-### Request validation and error handling
+### Request Validation and Error Handling
 
 The backend uses request validation and error-handling mechanisms to reject invalid requests and return structured API responses.
 
 The frontend includes loading, empty, and error states for important workflows.
 
-### APIWatch security
-
-APIWatch performs outbound requests to user-configured endpoints. These requests require additional protections.
+### APIWatch Security
 
 The implementation includes:
 
@@ -800,17 +656,13 @@ The implementation includes:
 - Response-size limits.
 - Sanitized monitoring-result persistence.
 
-### Rate limiting
+### Rate Limiting
 
-Authentication attempts and failed API requests are rate-limited by client IP.
+- Authentication attempts and failed API requests are rate-limited by client IP.
+- Authenticated API requests are limited to 100 requests per user per 15-minute window.
+- The public health endpoint uses separate IP-based rate limiting.
 
-Authenticated API requests are limited to 100 requests per user per 15-minute window.
-
-The public health endpoint uses separate IP-based rate limiting.
-
----
-
-## 15. Database and persistence
+## 15. Database and Persistence
 
 DevNexus uses MongoDB as its persistent database and Mongoose for data modeling and database operations.
 
@@ -827,13 +679,9 @@ The database supports the application's main workflows, including:
 
 Application operations are performed through the backend rather than allowing the frontend to connect directly to MongoDB.
 
-The backend uses authenticated requests, authorization checks, validation, and database operations to manage application data.
+MongoDB Atlas was used as the managed database environment.
 
-MongoDB Atlas was used as the managed database environment during development.
-
----
-
-## 16. Project structure
+## 16. Project Structure
 
 ```text
 DevNexus/
@@ -884,37 +732,35 @@ DevNexus/
 └── README.md
 ```
 
-### Backend directory responsibilities
+### Backend Directory Responsibilities
 
 | Directory | Responsibility |
-| --- | --- |
-| `config/` | Database and application configuration |
-| `controllers/` | Request handling |
-| `middleware/` | Authentication and authorization |
-| `models/` | Mongoose database models |
-| `routes/` | API route definitions |
-| `services/` | Business logic, health scoring, and API monitoring |
-| `utils/` | Shared utilities, security checks, incident state, and ReproScore |
-| `validators/` | Request validation |
-| `test/` | Automated backend tests |
-| `scripts/` | Administrative scripts such as first Admin bootstrap |
+|---|---|
+| config/ | Database and application configuration |
+| controllers/ | Request handling |
+| middleware/ | Authentication and authorization |
+| models/ | Mongoose database models |
+| routes/ | API route definitions |
+| services/ | Business logic, health scoring, and API monitoring |
+| utils/ | Shared utilities, security checks, incident state, and ReproScore |
+| validators/ | Request validation |
+| test/ | Automated backend tests |
+| scripts/ | Administrative scripts such as first Admin bootstrap |
 
-### Frontend directory responsibilities
+### Frontend Directory Responsibilities
 
 | Directory | Responsibility |
-| --- | --- |
-| `components/` | Reusable UI components |
-| `context/` | Authentication context |
-| `pages/` | Application pages and workflows |
-| `services/` | Axios configuration and API clients |
-| `assets/` | Frontend assets |
-| `data/` | Legacy sample fixtures |
+|---|---|
+| components/ | Reusable UI components |
+| context/ | Authentication context |
+| pages/ | Application pages and workflows |
+| services/ | Axios configuration and API clients |
+| assets/ | Frontend assets |
+| data/ | Legacy sample fixtures |
 
 There is no root-level package manifest. Backend and frontend dependencies are installed separately.
 
----
-
-## 17. Installation and setup
+## 17. Installation and Setup
 
 ### Prerequisites
 
@@ -925,7 +771,7 @@ Install the following before starting:
 - Git.
 - A reachable MongoDB Atlas cluster or another MongoDB deployment.
 
-### Step 1 — Clone the repository
+### Step 1 — Clone the Repository
 
 ```bash
 git clone https://github.com/Charmila182005/DevNexus.git
@@ -936,32 +782,34 @@ cd DevNexus
 
 1. Create a MongoDB Atlas project and cluster.
 2. Create a database user.
-3. Configure Network Access to allow the development machine's IP address.
+3. Configure Network Access to allow your development machine's IP address.
 4. Obtain the MongoDB connection URI from Atlas.
 5. Keep database credentials private.
 
-### Step 3 — Configure the backend environment
+### Step 3 — Configure the Backend Environment
 
-From the repository root, copy the backend environment template:
+From the repository root, copy the backend environment template.
+
+PowerShell:
 
 ```powershell
 Copy-Item backend\.env.example backend\.env
 ```
 
-Configure the following variables in the local `backend/.env` file:
+Configure the following variables in `backend/.env`:
 
 | Variable | Description |
-| --- | --- |
-| `PORT` | Backend server port; default template value is 5000 |
-| `NODE_ENV` | Runtime environment |
-| `MONGODB_URI` | MongoDB connection URI |
-| `JWT_SECRET` | Unique random secret of at least 32 bytes |
-| `JWT_EXPIRES_IN` | JWT expiration duration |
-| `CLIENT_URL` | Allowed frontend origin |
+|---|---|
+| PORT | Backend server port; default template value is 5000 |
+| NODE_ENV | Runtime environment |
+| MONGODB_URI | MongoDB connection URI |
+| JWT_SECRET | Unique random secret of at least 32 bytes |
+| JWT_EXPIRES_IN | JWT expiration duration |
+| CLIENT_URL | Allowed frontend origin |
 
 The template uses:
 
-```text
+```env
 PORT=5000
 NODE_ENV=development
 JWT_EXPIRES_IN=1h
@@ -970,33 +818,33 @@ CLIENT_URL=http://localhost:5173
 
 Replace the template's secret and database URI placeholders with your own local values.
 
-**Never commit `.env` files, database credentials, JWT secrets, or passwords.**
+Never commit `.env` files, database credentials, JWT secrets, or passwords.
 
-### Step 4 — Install backend dependencies
+### Step 4 — Install Backend Dependencies
 
-```powershell
-Set-Location backend
+```bash
+cd backend
 npm install
 ```
 
-### Step 5 — Create the first Admin
+### Step 5 — Create the First Admin
 
 Run:
 
-```powershell
+```bash
 npm run bootstrap:admin
 ```
 
 The CLI asks for the Admin name, email, and password.
 
-The password is entered through a hidden prompt. The script always creates an Admin role and refuses to create another Admin if one already exists.
+The password is entered through a hidden prompt. The script creates an Admin role and refuses to create another Admin if one already exists.
 
-### Step 6 — Install frontend dependencies
+### Step 6 — Install Frontend Dependencies
 
 Open a second terminal from the repository root:
 
-```powershell
-Set-Location frontend
+```bash
+cd frontend
 npm install
 ```
 
@@ -1006,26 +854,25 @@ For local development, create a file named `frontend/.env` and add:
 
 ```env
 VITE_API_URL=http://localhost:5000/api
+```
 
----
+## 18. Running the Application
 
-## 18. Running the application
-
-### Start the backend
+### Start the Backend
 
 From the `backend` directory:
 
-```powershell
+```bash
 npm run dev
 ```
 
 The backend listens on port 5000 by default.
 
-### Start the frontend
+### Start the Frontend
 
 From the `frontend` directory, open another terminal and run:
 
-```powershell
+```bash
 npm run dev
 ```
 
@@ -1045,20 +892,18 @@ http://localhost:5000/api/health
 
 A successful response indicates that the API health route is responding. It does not independently verify every database operation or monitoring workflow.
 
----
-
-## 19. Testing and verification
+## 19. Testing and Verification
 
 Testing was performed to validate important application functionality and identify implementation issues.
 
-### Backend tests
+### Backend Tests
 
 The backend uses Node.js's built-in test runner.
 
 Run:
 
-```powershell
-Set-Location backend
+```bash
+cd backend
 npm test
 ```
 
@@ -1080,11 +925,11 @@ The backend suite covers:
 
 The tests use mocked model operations. They do not establish that a live MongoDB Atlas deployment or real outbound endpoint monitoring works under every condition.
 
-### Frontend tests
+### Frontend Tests
 
-Run from the `frontend` directory:
+Run from the frontend directory:
 
-```powershell
+```bash
 npm test
 ```
 
@@ -1096,32 +941,32 @@ Frontend tests use Node.js's built-in test runner and cover role-scoped bug summ
 
 There are no React component or browser automation tests configured.
 
-### Frontend linting
+### Frontend Linting
 
 Run:
 
-```powershell
+```bash
 npm run lint
 ```
 
 **Recorded result:** Passed.
 
-### Production build
+### Production Build
 
 Run:
 
-```powershell
+```bash
 npm run build
 ```
 
 **Recorded result:** Passed.
 
-### Manual workflow verification
+### Manual Workflow Verification
 
 The following workflows were manually checked in the running application:
 
 | Workflow | Verification |
-| --- | --- |
+|---|---|
 | Admin bootstrap and login | Verified |
 | Admin dashboard | Verified |
 | Admin user management | Verified |
@@ -1138,8 +983,6 @@ The following workflows were manually checked in the running application:
 
 These results describe the checks performed during development, not a claim that every possible scenario has been tested.
 
----
-
 ## 20. Screenshots
 
 The following screenshots show the application interface and its main role-based workflows.
@@ -1148,74 +991,141 @@ The following screenshots show the application interface and its main role-based
 
 ![Admin Dashboard](screenshots/admin-dashboard.png)
 
-*Workspace-wide project overview, project health, users, bugs, incidents, and API monitors.*
+Workspace-wide project overview, project health, users, bugs, incidents, and API monitors.
 
 ### Developer Dashboard
 
 ![Developer Dashboard](screenshots/developer-dashboard.png)
 
-*Developer project overview, task completion, unresolved bugs, and project health.*
+Developer project overview, task completion, unresolved bugs, and project health.
 
 ### Tester Dashboard
 
 ![Tester Dashboard](screenshots/tester-dashboard.png)
 
-*Tester quality dashboard, accessible projects, submitted bug reports, and ReproScore.*
+Tester quality dashboard, accessible projects, submitted bug reports, and ReproScore.
 
 ### Projects and Tasks
 
 ![Projects and Tasks](screenshots/tasks.webp)
 
-*Project and task management workflows.*
+Project and task management workflows.
 
 ### Bug Reports — ReproFlow
 
 ![Bug Reports](screenshots/bug-reports.webp)
 
-*Bug triage with severity, ReproScore, reporter, status, and project context.*
+Bug triage with severity, ReproScore, reporter, status, and project context.
 
 ### API Monitoring — APIWatch
 
 ![API Monitoring](screenshots/api-monitoring.webp)
 
-*Monitored endpoints, response status, and recent availability checks.*
+Monitored endpoints, response status, and recent availability checks.
 
 ### Dashboard Overview
 
 ![Dashboard Overview](screenshots/dashboard.webp)
 
-*Project health and operational overview.*
+Project health and operational overview.
 
----
-
-## 21. AI-assisted development
+## 21. AI-Assisted Development
 
 AI tools were used as development assistants during the project. Different tools were used for different activities, and their contributions are documented separately.
 
-### Code0 — planning and task organization
+### 21.1 Code0 — Planning and Task Organization
 
-The required Code0 VS Code extension was used to create and organize project plans and development tasks.
+As required by the assessment, I used the Code0 VS Code extension to help plan and organize development tasks.
 
-The repository contains eight Code0-generated task records under `.code0/tasks/`. The local Code0 plans directory also contains six original plan files.
+Code0 assisted with breaking the application into manageable development activities, organizing implementation requirements, and maintaining structured task records.
 
-The recorded Code0-assisted planning activities include:
+The repository contains Code0-generated planning and task records under `.code0/tasks/`.
 
-1. **Frontend dashboard planning:** Organized the responsive dashboard, module navigation, reusable components, and frontend structure.
-2. **Backend authentication planning:** Defined the User model, password protection, JWT configuration, authentication middleware, role authorization, and request validation.
-3. **Frontend authentication integration planning:** Organized protected routes, authenticated user information, logout, and login redirects.
-4. **Registration workflow planning:** Defined registration form behavior, validation, safe feedback, and manual login after registration.
-5. **Projects module planning:** Organized authenticated project CRUD operations, ownership rules, pagination, and frontend API integration.
-6. **ReproFlow planning:** Organized backend bug-report APIs, validation, ReproScore integration, and frontend workflows.
-7. **APIWatch planning:** Organized endpoint monitoring, incident management, scheduled checks, and frontend integration.
-8. **APIWatch security planning:** Documented SSRF protection, DNS validation, redirect checks, request limits, incident lifecycle, and safe persistence.
+The following five activities summarize the Code0-assisted planning work.
 
-**Scope of Code0 contribution:** These records demonstrate Code0-assisted planning and task organization. They do not claim that Code0 generated the submitted application source code.
+#### Activity 1: Frontend Dashboard and Interface Planning
 
-### GitHub Copilot Agent
+**How Code0 helped:**
 
-GitHub Copilot Agent was used separately to assist with frontend integration, connecting UI components to backend APIs, and documentation improvements.
+Code0 helped organize the frontend planning work, including dashboard structure, module navigation, reusable components, and the overall frontend implementation plan.
 
-### Developer involvement and independent verification
+**Independent verification:**
+
+I reviewed the implemented role-specific dashboards and manually checked the Admin, Developer, and Tester login and dashboard workflows.
+
+**Outcome:**
+
+The application includes separate role-based dashboards and organized navigation for the available modules.
+
+#### Activity 2: Authentication and Role-Based Access Planning
+
+**How Code0 helped:**
+
+Code0 helped structure the authentication planning activities, including the User model, password protection, JWT configuration, authentication middleware, role authorization, and request validation.
+
+**Independent verification:**
+
+I reviewed and tested the login workflows and checked role-based access through the application. I also verified the Admin, Developer, and Tester workflows.
+
+**Outcome:**
+
+The application includes JWT-based authentication and backend-enforced role-based access control.
+
+#### Activity 3: Project and Task Management Planning
+
+**How Code0 helped:**
+
+Code0 helped organize the Projects module requirements, including project operations, ownership rules, access restrictions, task workflows, and frontend API integration.
+
+**Independent verification:**
+
+I manually checked the project and task workflows, including Developer project operations and task creation, along with role-based project visibility.
+
+**Outcome:**
+
+The DevPulse module provides project and task management workflows with role-based access restrictions.
+
+#### Activity 4: ReproFlow Bug Reporting Planning
+
+**How Code0 helped:**
+
+Code0 helped organize the bug-reporting requirements, including backend bug-report APIs, request validation, ReproScore integration, and frontend reporting workflows.
+
+**Independent verification:**
+
+I checked the Tester bug-report workflow, report submission, report visibility, and the completeness information displayed through ReproScore.
+
+**Outcome:**
+
+ReproFlow provides structured bug reporting and report completeness information to support issue investigation.
+
+#### Activity 5: APIWatch Monitoring and Security Planning
+
+**How Code0 helped:**
+
+Code0 helped organize the APIWatch implementation plan, including endpoint monitoring, incident management, scheduled checks, frontend integration, and security requirements such as SSRF protection and request limits.
+
+**Independent verification:**
+
+I manually checked endpoint registration, manual monitoring checks, and monitoring history. I also reviewed the backend automated tests covering APIWatch security behavior and incident-state logic.
+
+**Outcome:**
+
+APIWatch supports endpoint registration, monitoring checks, monitoring history, and incident-management workflows.
+
+**Scope of Code0 contribution:** These activities describe Code0-assisted planning and task organization. They do not claim that Code0 generated the submitted application source code.
+
+### 21.2 GitHub Copilot Agent
+
+GitHub Copilot Agent was used separately to assist with:
+
+- Frontend integration.
+- Connecting UI components to backend APIs.
+- Documentation improvements.
+
+I reviewed the resulting changes and tested the application to verify the implemented functionality.
+
+### 21.3 Developer Involvement and Independent Verification
 
 I configured the development environment, set up MongoDB Atlas, worked on application integration and workflows, reviewed generated suggestions, resolved issues, ran backend and frontend tests, and verified linting and production builds.
 
@@ -1223,10 +1133,10 @@ The application was checked through automated tests and manual role-based workfl
 
 The purpose of AI assistance was to support development and problem-solving while retaining responsibility for reviewing, understanding, and verifying the submitted implementation.
 
-### Verification summary
+### Verification Summary
 
 | Activity | Result |
-| --- | --- |
+|---|---|
 | Backend automated tests | 49 passed |
 | Frontend automated tests | 3 passed |
 | Frontend lint | Passed |
@@ -1235,13 +1145,11 @@ The purpose of AI assistance was to support development and problem-solving whil
 | Developer workflow | Manually verified |
 | Tester workflow | Manually verified |
 
----
-
-## 22. Known limitations and future improvements
+## 22. Known Limitations and Future Improvements
 
 DevNexus is a working project prototype, and some capabilities remain outside the current implementation.
 
-### Current limitations
+### Current Limitations
 
 - The Task API does not support task assignees. The frontend displays task creators instead.
 - There is no activity-feed API, so dashboards do not display fabricated activity records.
@@ -1255,24 +1163,21 @@ DevNexus is a working project prototype, and some capabilities remain outside th
 - The incident failure and recovery lifecycle has not been fully tested against live external monitoring conditions.
 - There are no React component or browser automation tests configured.
 
-### Possible future improvements
+### Possible Future Improvements
 
 The following are potential enhancements, not claims about existing functionality:
 
-1. Add task assignment and task ownership workflows.
-2. Add an activity feed to record important project events.
-3. Store historical project health snapshots.
-4. Introduce project health trends and time-series analytics.
-5. Add password recovery and account recovery workflows.
-6. Make the frontend API URL environment-configurable.
-7. Add React component tests and browser end-to-end tests.
-8. Expand integration testing with a controlled MongoDB test environment.
-9. Add more extensive live monitoring and incident recovery tests.
-10. Introduce additional project reporting and collaboration capabilities.
+- Add task assignment and task ownership workflows.
+- Add an activity feed to record important project events.
+- Store historical project health snapshots.
+- Introduce project health trends and time-series analytics.
+- Add password recovery and account recovery workflows.
+- Add React component tests and browser end-to-end tests.
+- Expand integration testing with a controlled MongoDB test environment.
+- Add more extensive live monitoring and incident recovery tests.
+- Introduce additional project reporting and collaboration capabilities.
 
----
-
-## Conclusion
+## 23. Conclusion
 
 DevNexus brings project management, bug reporting, API monitoring, incident tracking, and project health insights into one MERN application.
 
@@ -1280,6 +1185,8 @@ The project demonstrates full-stack application development through React-based 
 
 Its central idea is to provide a connected view of project progress and operational health rather than treating each development workflow as an isolated activity.
 
-**Repository:** [DevNexus — GitHub](https://github.com/Charmila182005/DevNexus)
+**Repository:** https://github.com/Charmila182005/DevNexus
+
+**Live Application:** https://devnexus-frontend.onrender.com
 
 **Built with:** MongoDB, Express.js, React.js, Node.js, and supporting development tools.
